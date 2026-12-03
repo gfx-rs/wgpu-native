@@ -18,6 +18,9 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 ### Fixed
 - `wgpuBufferMayAsync` now correctly handles the case where `size` is `WGPU_WHOLE_MAP_SIZE`. By @Vipitis in [#602](https://github.com/gfx-rs/wgpu-native/pull/602).
 
+### Changed
+- Internal: Moved CI and the release builds to Blacksmith runners. Forks keep the GitHub-hosted runners. By @cwfitzgerald in [#648](https://github.com/gfx-rs/wgpu-native/pull/648).
+
 ## [v29.0.1.1](https://github.com/gfx-rs/wgpu-native/releases/tag/v29.0.1.1) - 2026-06-23
 
 ### Added 
