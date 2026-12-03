@@ -41,6 +41,8 @@ typedef enum WGPUNativeSType
     WGPUSType_SamplerDescriptorExtras = 0x0003000B,
     /** Identifies @ref WGPUSurfaceSourceOhosNativeWindow. */
     WGPUSType_SurfaceSourceOhosNativeWindow = 0x0003000C,
+    /** Identifies @ref WGPUPipelineCacheExtras. */
+    WGPUSType_PipelineCacheExtras = 0x0003000D,
     WGPUNativeSType_Force32 = 0x7FFFFFFF
 } WGPUNativeSType;
 
@@ -1524,6 +1526,43 @@ typedef struct WGPUSamplerDescriptorExtras {
     WGPUSamplerBorderColor samplerBorderColor;
 } WGPUSamplerDescriptorExtras WGPU_STRUCTURE_ATTRIBUTE;
 
+/**
+ * A driver-level cache of compiled pipelines, which can be saved with
+ * @ref wgpuPipelineCacheGetData and given back on a later run to skip most
+ * of the compile. Only Vulkan uses one; requires
+ * @ref WGPUNativeFeature_PipelineCache.
+ */
+typedef struct WGPUPipelineCacheImpl *WGPUPipelineCache WGPU_OBJECT_ATTRIBUTE;
+
+typedef struct WGPUPipelineCacheDescriptor
+{
+    WGPUChainedStruct const *nextInChain;
+    WGPUStringView label;
+    /**
+     * Data from an earlier @ref wgpuPipelineCacheGetData, or @c NULL to start
+     * empty. wgpu checks its header and refuses data from another driver,
+     * device or wgpu version; it does not check the rest, so data that may
+     * have been damaged on disk should be checked by the application first.
+     */
+    WGPU_NULLABLE void const *data;
+    size_t dataSize;
+    /**
+     * When @c data is refused: if true the cache starts empty, if false
+     * creating it fails.
+     */
+    WGPUBool fallback;
+} WGPUPipelineCacheDescriptor WGPU_STRUCTURE_ATTRIBUTE;
+
+/**
+ * Chained into a @ref WGPURenderPipelineDescriptor or
+ * @ref WGPUComputePipelineDescriptor to compile it through @c cache.
+ */
+typedef struct WGPUPipelineCacheExtras
+{
+    WGPUChainedStruct chain;
+    WGPUPipelineCache cache;
+} WGPUPipelineCacheExtras WGPU_STRUCTURE_ATTRIBUTE;
+
 #ifdef __cplusplus
 extern "C"
 {
@@ -1538,6 +1577,17 @@ extern "C"
     // Returns true if the queue is empty, or false if there are more queue submissions still in flight.
     WGPUBool wgpuDevicePoll(WGPUDevice device, WGPUBool wait, WGPU_NULLABLE WGPUSubmissionIndex const *submissionIndex);
     WGPUShaderModule wgpuDeviceCreateShaderModuleSpirV(WGPUDevice device, WGPUShaderModuleDescriptorSpirV const *descriptor);
+
+    /** Returns @c NULL, with an error reported to the device, when the cache cannot be created. */
+    WGPUPipelineCache wgpuDeviceCreatePipelineCache(WGPUDevice device, WGPUPipelineCacheDescriptor const *descriptor);
+    /**
+     * Returns the size of the cache's data, or 0 if there is none. Writes it to
+     * @c data only when @c size is at least that, so call once with @c NULL to
+     * learn the size.
+     */
+    size_t wgpuPipelineCacheGetData(WGPUPipelineCache pipelineCache, void *data, size_t size);
+    void wgpuPipelineCacheAddRef(WGPUPipelineCache pipelineCache);
+    void wgpuPipelineCacheRelease(WGPUPipelineCache pipelineCache);
 
     void wgpuSetLogCallback(WGPULogCallback callback, void *userdata);
 

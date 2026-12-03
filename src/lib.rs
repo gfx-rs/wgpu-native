@@ -311,6 +311,19 @@ impl Drop for WGPUSamplerImpl {
     }
 }
 
+pub struct WGPUPipelineCacheImpl {
+    context: Arc<Context>,
+    id: id::PipelineCacheId,
+}
+impl Drop for WGPUPipelineCacheImpl {
+    fn drop(&mut self) {
+        if !thread::panicking() {
+            let context = &self.context;
+            context.pipeline_cache_drop(self.id);
+        }
+    }
+}
+
 pub struct WGPUShaderModuleImpl {
     context: Arc<Context>,
     id: Option<id::ShaderModuleId>,
@@ -2075,8 +2088,7 @@ pub unsafe extern "C" fn wgpuDeviceCreateComputePipeline(
             // TODO(wgpu.h)
             zero_initialize_workgroup_memory: false,
         },
-        // TODO(wgpu.h)
-        cache: None,
+        cache: pipeline_cache_in_chain(descriptor.nextInChain),
     };
 
     let (compute_pipeline_id, error) =
@@ -2360,8 +2372,7 @@ pub unsafe extern "C" fn wgpuDeviceCreateRenderPipeline(
             }),
         // TODO(wgpu.h)
         multiview_mask: None,
-        // TODO(wgpu.h)
-        cache: None,
+        cache: pipeline_cache_in_chain(descriptor.nextInChain),
     };
 
     let (render_pipeline_id, error) = context.device_create_render_pipeline(device_id, &desc, None);
@@ -2984,6 +2995,92 @@ pub unsafe extern "C" fn wgpuInstanceAddRef(instance: native::WGPUInstance) {
 pub unsafe extern "C" fn wgpuInstanceRelease(instance: native::WGPUInstance) {
     assert!(!instance.is_null(), "invalid instance");
     Arc::decrement_strong_count(instance);
+}
+
+// PipelineCache methods
+
+/// The cache named by a `WGPUPipelineCacheExtras` in a pipeline descriptor's chain, if there is one.
+unsafe fn pipeline_cache_in_chain(
+    mut next: *const native::WGPUChainedStruct,
+) -> Option<id::PipelineCacheId> {
+    while let Some(chain) = next.as_ref() {
+        if chain.sType == native::WGPUSType_PipelineCacheExtras {
+            let extras = &*(next as *const native::WGPUPipelineCacheExtras);
+            return extras.cache.as_ref().map(|cache| cache.id);
+        }
+        next = chain.next;
+    }
+    None
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wgpuDeviceCreatePipelineCache(
+    device: native::WGPUDevice,
+    descriptor: Option<&native::WGPUPipelineCacheDescriptor>,
+) -> native::WGPUPipelineCache {
+    let (device_id, context, error_sink) = {
+        let device = device.as_ref().expect("invalid device");
+        (device.id, &device.context, &device.error_sink)
+    };
+    let descriptor = descriptor.expect("invalid descriptor");
+
+    let desc = wgc::pipeline::PipelineCacheDescriptor {
+        label: string_view_into_label(descriptor.label),
+        data: if descriptor.data.is_null() || descriptor.dataSize == 0 {
+            None
+        } else {
+            Some(Cow::Borrowed(std::slice::from_raw_parts(
+                descriptor.data as *const u8,
+                descriptor.dataSize,
+            )))
+        },
+        fallback: descriptor.fallback != 0,
+    };
+
+    let (id, error) = context.device_create_pipeline_cache(device_id, &desc, None);
+    if let Some(cause) = error {
+        handle_error(error_sink, cause, desc.label, "wgpuDeviceCreatePipelineCache");
+        context.pipeline_cache_drop(id);
+        return std::ptr::null();
+    }
+
+    Arc::into_raw(Arc::new(WGPUPipelineCacheImpl {
+        context: context.clone(),
+        id,
+    }))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wgpuPipelineCacheGetData(
+    pipeline_cache: native::WGPUPipelineCache,
+    data: *mut std::os::raw::c_void,
+    size: usize,
+) -> usize {
+    let pipeline_cache = pipeline_cache.as_ref().expect("invalid pipeline cache");
+    match pipeline_cache.context.pipeline_cache_get_data(pipeline_cache.id) {
+        Some(cache_data) => {
+            if !data.is_null() && size >= cache_data.len() {
+                std::ptr::copy_nonoverlapping(
+                    cache_data.as_ptr(),
+                    data as *mut u8,
+                    cache_data.len(),
+                );
+            }
+            cache_data.len()
+        }
+        None => 0,
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wgpuPipelineCacheAddRef(pipeline_cache: native::WGPUPipelineCache) {
+    assert!(!pipeline_cache.is_null(), "invalid pipeline cache");
+    Arc::increment_strong_count(pipeline_cache);
+}
+#[no_mangle]
+pub unsafe extern "C" fn wgpuPipelineCacheRelease(pipeline_cache: native::WGPUPipelineCache) {
+    assert!(!pipeline_cache.is_null(), "invalid pipeline cache");
+    Arc::decrement_strong_count(pipeline_cache);
 }
 
 // PipelineLayout methods
