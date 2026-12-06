@@ -2,8 +2,8 @@
 //!
 //! Run them with `cargo test`; `cargo test -- --nocapture` names each adapter tested.
 
-use crate::{native, utils::string_view_into_str, *};
 use std::{ffi::c_void, ptr, sync::Mutex as StdMutex};
+use wgpu_native::{native, utils::string_view_into_str, *};
 
 /// A device on one adapter, with the validation errors it reported.
 struct Gpu {
