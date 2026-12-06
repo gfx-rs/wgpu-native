@@ -39,7 +39,8 @@ package = "naga"
 version = "29.0.1"
 
 [lib]
-crate-type = ["cdylib", "staticlib"]
+# `lib` lets the tests in `tests/` call the C API.
+crate-type = ["cdylib", "staticlib", "lib"]
 
 [features]
 default = ["wgsl", "spirv", "glsl", "dx12", "metal", "vulkan", "gles"]
