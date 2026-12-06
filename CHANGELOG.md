@@ -17,6 +17,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 
 ### Fixed
 - `wgpuBufferMayAsync` now correctly handles the case where `size` is `WGPU_WHOLE_MAP_SIZE`. By @Vipitis in [#602](https://github.com/gfx-rs/wgpu-native/pull/602).
+- A lost device no longer aborts the process: `wgpuQueueSubmit`, `wgpuQueueSubmitForIndex`, `wgpuDevicePoll`, `wgpuInstanceProcessEvents`, `wgpuSurfaceGetCurrentTexture`, `wgpuSurfaceConfigure`, `wgpuTextureRelease` of an unpresented surface texture and `wgpuDeviceRelease` report their errors through the error sink, `wgpuSurfaceGetCurrentTexture` then returning `WGPUSurfaceGetCurrentTextureStatus_Error`, and `wgpuBufferGetMappedRange` and `wgpuBufferGetConstMappedRange` return `NULL`. The device-lost callback now runs once, wherever wgpu-core first meets the loss, with reason `Unknown`, or `Destroyed` after `wgpuDeviceDestroy`, instead of a validation error reaching the uncaptured-error callback. By @dvoyni in [#650](https://github.com/gfx-rs/wgpu-native/pull/650).
 
 ### Changed
 - Internal: Moved CI and the release builds to Blacksmith runners. Forks keep the GitHub-hosted runners. By @cwfitzgerald in [#648](https://github.com/gfx-rs/wgpu-native/pull/648).

@@ -36,7 +36,7 @@ ifeq ($(origin MSYSTEM),undefined) # MSYSTEM env var is defined on msys2
 	endif
 endif
 
-.PHONY: check test doc clear \
+.PHONY: check test test-device-lost doc clear \
 	lib-native lib-native-release \
 	example-capture example-compute example-triangle \
 	example-metal_interop \
@@ -103,6 +103,9 @@ check:
 
 test:
 	cargo test --all
+
+test-device-lost:
+	cmake -P tests/device_lost/run.cmake
 
 doc:
 	cargo doc --all
