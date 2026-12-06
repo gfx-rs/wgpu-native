@@ -17,6 +17,7 @@ The format is loosely based on [Keep a Changelog](https://keepachangelog.com/en/
 
 ### Fixed
 - `wgpuBufferMayAsync` now correctly handles the case where `size` is `WGPU_WHOLE_MAP_SIZE`. By @Vipitis in [#602](https://github.com/gfx-rs/wgpu-native/pull/602).
+- A command buffer released without being submitted is now freed, so on D3D12 it no longer makes the next `wgpuSurfaceConfigure` fail and the one after it abort. By @dvoyni in [#649](https://github.com/gfx-rs/wgpu-native/pull/649).
 
 ### Changed
 - Internal: Moved CI and the release builds to Blacksmith runners. Forks keep the GitHub-hosted runners. By @cwfitzgerald in [#648](https://github.com/gfx-rs/wgpu-native/pull/648).
