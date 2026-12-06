@@ -35,6 +35,9 @@ pub mod logging;
 pub mod unimplemented;
 pub mod utils;
 
+#[cfg(test)]
+mod tests;
+
 pub mod native {
     #![allow(non_upper_case_globals)]
     #![allow(non_camel_case_types)]
