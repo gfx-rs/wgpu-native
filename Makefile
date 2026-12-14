@@ -15,6 +15,13 @@ ifndef ARCHIVE_NAME
 	ARCHIVE_NAME=wgpu-$(TARGET)
 endif
 
+# The notices of what the libraries hold, which package packs as NOTICES.txt.
+# The release workflow gives the file its notices job wrote; otherwise
+# notices.py writes it, which needs cargo-about.
+ifndef NOTICES_FILE
+	NOTICES_FILE=$(TARGET_DIR)/NOTICES.txt
+endif
+
 ifeq ($(OS),Windows_NT)
 	OS_NAME=windows
 else
@@ -47,7 +54,7 @@ endif
 	run-example-capture run-example-compute run-example-triangle run-example-metal_interop \
 	run-example-capture-release run-example-compute-release run-example-triangle-release
 
-package: lib-native lib-native-release
+package: lib-native lib-native-release $(NOTICES_FILE)
 	mkdir -p dist
 	echo "Zipping the binaries ..."
 	echo "$(GIT_TAG_FULL)" > dist/wgpu-native-git-tag
@@ -61,6 +68,7 @@ package: lib-native lib-native-release
 		mkdir -p dist/$$ARCHIVEDIR/include/webgpu; \
 		mkdir -p dist/$$ARCHIVEDIR/lib; \
 		cp ./dist/wgpu-native-git-tag                 dist/$$ARCHIVEDIR/wgpu-native-meta; \
+		cp $(NOTICES_FILE)                            dist/$$ARCHIVEDIR/NOTICES.txt; \
 		cp ./ffi/webgpu-headers/webgpu.yml            dist/$$ARCHIVEDIR/wgpu-native-meta; \
 		cp ./ffi/webgpu-headers/webgpu.h              dist/$$ARCHIVEDIR/include/webgpu; \
 		cp ./ffi/wgpu.h                               dist/$$ARCHIVEDIR/include/webgpu; \
@@ -109,6 +117,9 @@ doc:
 
 clear:
 	cargo clean
+
+$(TARGET_DIR)/NOTICES.txt: Cargo.lock Cargo.toml about.toml notices.py
+	python3 notices.py -o $@ $(or $(TARGET),$(shell rustc -vV | sed -n 's/^host: //p'))
 
 lib-native: Cargo.lock Cargo.toml Makefile $(WILDCARD_SOURCE)
 	cargo build $(EXTRA_BUILD_ARGS)
