@@ -89,6 +89,11 @@ fn main() {
             "aarch64-apple-darwin" | "x86_64-apple-darwin" => {
                 builder = builder.clang_arg("-isysroot").clang_arg(sdk_path("macosx"));
             }
+            // clang has no gnullvm environment: the LLVM triple is the GNU one.
+            gnullvm if gnullvm.ends_with("-windows-gnullvm") => {
+                builder =
+                    builder.clang_arg(format!("--target={}", gnullvm.trim_end_matches("llvm")));
+            }
             _ => {}
         }
     }
