@@ -2583,6 +2583,10 @@ static const WGPUDownlevelFlags WGPUDownlevelFlags_ShaderF16InF32 = 0x0000000000
 static const WGPUDownlevelFlags WGPUDownlevelFlags_Msl21 = 0x0000000001000000;
 /** The device supports compressed texture formats. */
 static const WGPUDownlevelFlags WGPUDownlevelFlags_TextureCompression = 0x0000000002000000;
+/** Supports linear interpolation of vertex outputs, `@interpolate(linear)`. */
+static const WGPUDownlevelFlags WGPUDownlevelFlags_LinearInterpolation = 0x0000000004000000;
+/** Texture views can have other dimensions than that of @ref WGPUTextureBindingViewDimension. */
+static const WGPUDownlevelFlags WGPUDownlevelFlags_ArbitraryBindingViewDimensions = 0x0000000008000000;
 
 /** Shader model supported by the adapter. */
 typedef enum WGPUShaderModel
