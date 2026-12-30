@@ -40,6 +40,9 @@ By @inner-daemons in [#594](https://github.com/gfx-rs/wgpu-native/pull/594), wit
 - Updated all wgpu crates to the wgpu 30 revision `1a3a4cc27d8082dfd07beaf76dcf3dfb78dda321`.
 - `wgpuBufferMayAsync` now correctly handles the case where `size` is `WGPU_WHOLE_MAP_SIZE`. By @Vipitis in [#602](https://github.com/gfx-rs/wgpu-native/pull/602).
 
+### Changed
+- Internal: Moved CI and the release builds to Blacksmith runners. Forks keep the GitHub-hosted runners. By @cwfitzgerald in [#648](https://github.com/gfx-rs/wgpu-native/pull/648).
+
 ## [v29.0.1.1](https://github.com/gfx-rs/wgpu-native/releases/tag/v29.0.1.1) - 2026-06-23
 
 ### Added 

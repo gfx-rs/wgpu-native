@@ -45,3 +45,7 @@ There's also a (small) [contributor guide](https://github.com/gfx-rs/wgpu-native
 ## Minimum Supported Rust Version
 
 The minimum supported Rust version (MSRV) for wgpu-native is **1.87**. MSRV bumps are considered breaking changes.
+
+## Infrastructure Sponsors
+
+<a href="https://www.blacksmith.sh"><img width="100%" src=".github/blacksmith-powered.webp" alt="CI powered by Blacksmith"></a>

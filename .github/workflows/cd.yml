@@ -30,6 +30,8 @@ on:
     branches: [trunk]
   pull_request:
 
+permissions: {}
+
 concurrency:
   group: ${{github.workflow}}-${{github.ref}}
   cancel-in-progress: ${{github.event_name == 'pull_request'}}
@@ -39,7 +41,7 @@ jobs:
   ios:
     # Config
     name: release - ${{ matrix.name }}
-    runs-on: macos-latest
+    runs-on: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-6vcpu-macos-26' || 'macos-latest' }}
     strategy:
       fail-fast: true
       matrix:
@@ -88,7 +90,7 @@ jobs:
   # -----
   android:
     name: release - ${{ matrix.name }}
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     strategy:
       fail-fast: true
       matrix:
@@ -223,11 +225,11 @@ jobs:
       matrix:
         include:
           - name: linux-x86_64
-            os: ubuntu-latest
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
             target: x86_64-unknown-linux-gnu
             image: manylinux_2_28_x86_64
           - name: linux-aarch64
-            os: ubuntu-24.04-arm
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404-arm' || 'ubuntu-24.04-arm' }}
             target: aarch64-unknown-linux-gnu
             image: manylinux_2_28_aarch64
     env:
@@ -270,7 +272,7 @@ jobs:
   windows:
     # Config
     name: release - ${{ matrix.name }}
-    runs-on: windows-latest
+    runs-on: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
     strategy:
       fail-fast: true
       matrix:
@@ -325,7 +327,7 @@ jobs:
   macos:
     # Config
     name: release - ${{ matrix.name }}
-    runs-on: macos-latest
+    runs-on: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-6vcpu-macos-26' || 'macos-latest' }}
     strategy:
       fail-fast: true
       matrix:
@@ -379,7 +381,9 @@ jobs:
       - linux
       - windows
       - macos
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
+    permissions:
+      contents: write
     if: success() && contains(github.ref, 'tags/v')
     steps:
       - uses: actions/checkout@v7

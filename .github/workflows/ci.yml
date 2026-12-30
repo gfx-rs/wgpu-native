@@ -20,6 +20,8 @@ env:
   CACHE_SUFFIX: b
   WGPU_ANDROID_NDK_VERSION: r29 # 29.0.14206865"
 
+permissions: {}
+
 concurrency:
   group: ${{github.workflow}}-${{github.ref}}
   cancel-in-progress: ${{github.event_name == 'pull_request'}}
@@ -28,7 +30,7 @@ jobs:
   # A build that does some "meta" checks on the code integrity where the Rust compiler can't.
   integrity-build:
     name: Code integrity checks
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -39,7 +41,7 @@ jobs:
 
   fmt:
     name: Format
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -56,7 +58,7 @@ jobs:
 
   msrv:
     name: MSRV
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     env:
       RUSTFLAGS: ""
       RUSTDOCFLAGS: ""
@@ -76,7 +78,7 @@ jobs:
 
   deny:
     name: Deny
-    runs-on: ubuntu-latest
+    runs-on: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -97,34 +99,34 @@ jobs:
         include:
           # Linux
           - name: Linux x86_64
-            os: ubuntu-latest
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
             target: x86_64-unknown-linux-gnu
             # Macos
-          - name: Macos 14 x86_64
-            os: macos-14
+          - name: Macos 15 x86_64
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}
             target: x86_64-apple-darwin
-          - name: Macos 14 aarch64
-            os: macos-14
-            target: aarch64-apple-darwin
           - name: Macos 15 aarch64
-            os: macos-15
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}
+            target: aarch64-apple-darwin
+          - name: Macos 26 aarch64
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-6vcpu-macos-26' || 'macos-26' }}
             target: aarch64-apple-darwin
             # Windows
           - name: Windows gnu x86_64
-            os: windows-latest
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
             target: x86_64-pc-windows-gnu
           - name: Windows msvc x86_64
-            os: windows-latest
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
             target: x86_64-pc-windows-msvc
           # - name: Windows gnu i686
           #   os: windows-latest
           #   target: i686-pc-windows-gnu
           - name: Windows msvc i686
-            os: windows-latest
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-windows-2025' || 'windows-latest' }}
             target: i686-pc-windows-msvc
           # Android
           - name: Android aarch64
-            os: ubuntu-latest
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
             target: aarch64-linux-android
             setup_env: |
               set -x
@@ -142,7 +144,7 @@ jobs:
               echo "LLVM_CONFIG_PATH=$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-config" >> $GITHUB_ENV
               echo "BINDGEN_EXTRA_CLANG_ARGS=$BINDGEN_ARGS" >> $GITHUB_ENV
           - name: Android armv7
-            os: ubuntu-latest
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
             target: armv7-linux-androideabi
             setup_env: |
               set -x
@@ -163,7 +165,7 @@ jobs:
               echo "BINDGEN_EXTRA_CLANG_ARGS_armv7_linux_androideabi=$BINDGEN_ARGS" >> $GITHUB_ENV
           # iOS
           - name: iOS stable
-            os: macos-14
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}
             target: aarch64-apple-ios
             setup_env: |
               set -x
@@ -251,7 +253,7 @@ jobs:
       matrix:
         include:
           - name: Ubuntu
-            os: ubuntu-latest
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-4vcpu-ubuntu-2404' || 'ubuntu-latest' }}
             target: x86_64-unknown-linux-gnu
             shell: bash
             setup_env: |
@@ -262,15 +264,17 @@ jobs:
                 xorg-dev libwayland-dev libxkbcommon-dev wayland-protocols \
                 libegl1-mesa-dev mesa-vulkan-drivers
           - name: Macos
-            os: macos-14
+            os: ${{ github.repository_owner == 'gfx-rs' && 'blacksmith-6vcpu-macos-15' || 'macos-15' }}
             target: aarch64-apple-darwin
             shell: bash
             setup_env: brew install cmake ninja
           - name: Windows gnu
+            # GitHub-hosted, because the Blacksmith Windows image has no adapter to run the examples on.
             os: windows-latest
             target: x86_64-pc-windows-gnu
             shell: msys2 {0}
           - name: Windows msvc
+            # GitHub-hosted, because the Blacksmith Windows image has no adapter to run the examples on.
             os: windows-latest
             target: x86_64-pc-windows-msvc
             shell: cmd
