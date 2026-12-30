@@ -66,12 +66,15 @@ impl DeviceInterface for CDevice {
             next: std::ptr::null_mut(),
             sType: native::WGPUSType_NativeLimits,
         };
+        let mut compatibility = conv::compatibility_limits_to_native(&wgpu::Limits::default());
+        native_limits.chain.next =
+            std::ptr::from_mut::<native::WGPUChainedStruct>(&mut compatibility.chain);
         let mut limits: native::WGPULimits = unsafe { std::mem::zeroed() };
         limits.nextInChain =
             std::ptr::from_mut::<native::WGPUChainedStruct>(&mut native_limits.chain);
         unsafe { wgpuDeviceGetLimits(self.ptr, std::ptr::from_mut(&mut limits)) };
         crate::resume_callback_panic();
-        conv::map_limits(&limits, Some(&native_limits))
+        conv::map_limits(&limits, Some(&native_limits), &compatibility)
     }
 
     fn is_surface_supported(&self, surface: &DispatchSurface) -> bool {
@@ -1246,12 +1249,22 @@ impl DeviceInterface for CDevice {
             },
             usage: conv::texture_usage_to_wgpu_native(desc.usage),
         };
-        let c_desc = native::WGPUTextureDescriptor {
-            nextInChain: if extras.usage != 0 {
-                &mut extras.chain
-            } else {
-                std::ptr::null_mut()
+        let mut view_dimension = native::WGPUTextureBindingViewDimension {
+            chain: native::WGPUChainedStruct {
+                next: if extras.usage != 0 {
+                    &mut extras.chain
+                } else {
+                    std::ptr::null_mut()
+                },
+                sType: native::WGPUSType_TextureBindingViewDimension,
             },
+            textureBindingViewDimension: desc
+                .texture_binding_view_dimension
+                .map(conv::texture_view_dimension_to_native)
+                .unwrap_or(native::WGPUTextureViewDimension_Undefined),
+        };
+        let c_desc = native::WGPUTextureDescriptor {
+            nextInChain: &mut view_dimension.chain,
             label: label_sv,
             usage: conv::texture_usage_to_native(desc.usage),
             dimension: conv::texture_dimension_to_native(desc.dimension),

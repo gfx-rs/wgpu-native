@@ -84,6 +84,9 @@ impl AdapterInterface for CAdapter {
         let mut required_features = conv::features_to_native(desc.required_features);
 
         let mut c_native_limits = conv::native_limits_from_wgpu(&desc.required_limits);
+        let mut c_compatibility = conv::compatibility_limits_to_native(&desc.required_limits);
+        c_native_limits.chain.next =
+            std::ptr::from_mut::<native::WGPUChainedStruct>(&mut c_compatibility.chain);
         let mut c_limits = conv::limits_to_native(&desc.required_limits);
         c_limits.nextInChain =
             std::ptr::from_mut::<native::WGPUChainedStruct>(&mut c_native_limits.chain);
@@ -310,11 +313,14 @@ impl AdapterInterface for CAdapter {
             next: std::ptr::null_mut(),
             sType: native::WGPUSType_NativeLimits,
         };
+        let mut compatibility = conv::compatibility_limits_to_native(&wgpu::Limits::default());
+        native_limits.chain.next =
+            std::ptr::from_mut::<native::WGPUChainedStruct>(&mut compatibility.chain);
         let mut limits: native::WGPULimits = unsafe { std::mem::zeroed() };
         limits.nextInChain =
             std::ptr::from_mut::<native::WGPUChainedStruct>(&mut native_limits.chain);
         unsafe { wgpuAdapterGetLimits(self.ptr, std::ptr::from_mut(&mut limits)) };
-        conv::map_limits(&limits, Some(&native_limits))
+        conv::map_limits(&limits, Some(&native_limits), &compatibility)
     }
 
     fn downlevel_capabilities(&self) -> wgpu::DownlevelCapabilities {
@@ -352,6 +358,8 @@ impl AdapterInterface for CAdapter {
         flag!(WGPUDownlevelFlags_NonblockingQueryResolve => NONBLOCKING_QUERY_RESOLVE);
         flag!(WGPUDownlevelFlags_Msl21 => MSL2_1);
         flag!(WGPUDownlevelFlags_TextureCompression => TEXTURE_COMPRESSION);
+        flag!(WGPUDownlevelFlags_LinearInterpolation => LINEAR_INTERPOLATION);
+        flag!(WGPUDownlevelFlags_ArbitraryBindingViewDimensions => ARBITRARY_BINDING_VIEW_DIMENSIONS);
         let shader_model = match c.shaderModel {
             native::WGPUShaderModel_Sm2 => wgpu::ShaderModel::Sm2,
             native::WGPUShaderModel_Sm4 => wgpu::ShaderModel::Sm4,

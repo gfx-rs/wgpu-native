@@ -37,9 +37,12 @@ report `EXPERIMENTAL_RAY_TRACING_PIPELINES`, so their tests are skipped.
 
 The `hello_workgroups` preflight must succeed and log that it is using the
 C backend before the suite runs. A missing GPU adapter is a blocked run, not
-a passing or skipped suite. The wasm dependency-graph and instance-report
-lifetime tests are explicitly excluded because the C adapter cannot implement
-those test mechanisms yet; this is not full upstream test-suite coverage.
+a passing or skipped suite. Tests that can not work through the C API are
+explicitly excluded in `run-wgpu-tests.py`, with the reasons: they use the Rust
+types of wgpu-core, instance reports, or things that `wgpu.h` does not have
+yet. This is not full upstream test-suite coverage. `wgpu-info` compares the
+features, limits and capabilities of the C API with those of wgpu-core, except
+for the features in `NOT_IN_C_API` in `wgpu-glue.patch`.
 
 Header defaults can also be checked directly against the first checkout:
 

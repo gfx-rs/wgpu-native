@@ -244,6 +244,19 @@ index c819a1dad..153e4e275 100644
  
  mod config;
  mod expectations;
+diff --git a/tests/tests/wgpu_surface.rs b/tests/tests/wgpu_surface.rs
+index 71ed923c0..7b9072925 100644
+--- a/tests/tests/wgpu_surface.rs
++++ b/tests/tests/wgpu_surface.rs
+@@ -14,6 +14,8 @@
+ //!  - marks itself as "ignored" on Linux if none of `WAYLAND_DISPLAY`, `WAYLAND_SOCKET`, or
+ //!    `DISPLAY` is set.
+ 
++extern crate wgpu_c_backend;
++
+ #[cfg(any(
+     target_arch = "wasm32",
+     all(target_vendor = "apple", not(target_os = "macos")),
 diff --git a/wgpu-info/Cargo.toml b/wgpu-info/Cargo.toml
 index f24168425..8fd0c3e81 100644
 --- a/wgpu-info/Cargo.toml
@@ -304,10 +317,10 @@ index d4d9c929b..f1873e4ec 100644
              let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
              desc.backend_options.dx12.shader_compiler = Dx12Compiler::StaticDxc;
 diff --git a/wgpu-info/src/tests.rs b/wgpu-info/src/tests.rs
-index faacd8cfd..f52ce1164 100644
+index faacd8cfd..f976692d5 100644
 --- a/wgpu-info/src/tests.rs
 +++ b/wgpu-info/src/tests.rs
-@@ -1,4 +1,122 @@
+@@ -1,4 +1,128 @@
 -use std::{fs::File, io::BufWriter};
 +use std::{collections::BTreeMap, fs::File, io::BufWriter};
 +
@@ -336,11 +349,17 @@ index faacd8cfd..f52ce1164 100644
 +#[derive(serde::Serialize)]
 +struct NormalizedAdapter<'a> {
 +    info: &'a wgpu::AdapterInfo,
-+    features: &'a wgpu::Features,
++    features: wgpu::Features,
 +    limits: &'a wgpu::Limits,
 +    downlevel_caps: &'a wgpu::DownlevelCapabilities,
 +    texture_format_features: BTreeMap<String, &'a wgpu::TextureFormatFeatures>,
 +}
++
++/// Features of wgpu that have no `WGPUNativeFeature`, or no functions to use them.
++const NOT_IN_C_API: wgpu::Features = wgpu::Features::DEBUG_PRINTF
++    .union(wgpu::Features::COMPUTE_PIPELINE_SUBGROUP_SIZE)
++    .union(wgpu::Features::UNRESTRICTED_BYTES_PER_ROW)
++    .union(wgpu::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES);
 +
 +fn normalize(dev: &crate::report::AdapterReport) -> NormalizedAdapter<'_> {
 +    let texture_format_features = dev
@@ -350,7 +369,7 @@ index faacd8cfd..f52ce1164 100644
 +        .collect();
 +    NormalizedAdapter {
 +        info: &dev.info,
-+        features: &dev.features,
++        features: dev.features - NOT_IN_C_API,
 +        limits: &dev.limits,
 +        downlevel_caps: &dev.downlevel_caps,
 +        texture_format_features,
@@ -431,7 +450,7 @@ index faacd8cfd..f52ce1164 100644
  
  const ENV_VAR_SAVE: &str = "WGPU_INFO_SAVE_GPUCONFIG_REPORT";
  
-@@ -10,7 +128,7 @@ const ENV_VAR_SAVE: &str = "WGPU_INFO_SAVE_GPUCONFIG_REPORT";
+@@ -10,7 +134,7 @@ const ENV_VAR_SAVE: &str = "WGPU_INFO_SAVE_GPUCONFIG_REPORT";
  // Needs to be kept in sync with the test in xtask/src/test.rs
  #[test]
  fn generate_gpuconfig_report() {

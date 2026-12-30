@@ -153,6 +153,10 @@ pub unsafe fn string_view_to_string(sv: native::WGPUStringView) -> String {
 pub fn map_feature(f: native::WGPUFeatureName) -> Option<wgpu::Features> {
     use wgpu::Features;
     match f {
+        native::WGPUFeatureName_CoreFeaturesAndLimits => Some(Features::CORE_FEATURES_AND_LIMITS),
+        native::WGPUFeatureName_TextureComponentSwizzle => {
+            Some(Features::TEXTURE_COMPONENT_SWIZZLE)
+        }
         native::WGPUFeatureName_DepthClipControl => Some(Features::DEPTH_CLIP_CONTROL),
         native::WGPUFeatureName_Depth32FloatStencil8 => Some(Features::DEPTH32FLOAT_STENCIL8),
         native::WGPUFeatureName_TextureCompressionBC => Some(Features::TEXTURE_COMPRESSION_BC),
@@ -365,6 +369,14 @@ pub fn features_to_native(features: wgpu::Features) -> Vec<native::WGPUFeatureNa
             }
         };
     }
+    push!(
+        Features::CORE_FEATURES_AND_LIMITS,
+        native::WGPUFeatureName_CoreFeaturesAndLimits
+    );
+    push!(
+        Features::TEXTURE_COMPONENT_SWIZZLE,
+        native::WGPUFeatureName_TextureComponentSwizzle
+    );
     push!(
         Features::DEPTH_CLIP_CONTROL,
         native::WGPUFeatureName_DepthClipControl
@@ -687,6 +699,30 @@ pub fn limits_to_native(l: &wgpu::Limits) -> native::WGPULimits {
     out
 }
 
+pub fn compatibility_limits_to_native(l: &wgpu::Limits) -> native::WGPUCompatibilityModeLimits {
+    native::WGPUCompatibilityModeLimits {
+        chain: native::WGPUChainedStruct {
+            next: std::ptr::null_mut(),
+            sType: native::WGPUSType_CompatibilityModeLimits,
+        },
+        maxStorageBuffersInVertexStage: l.max_storage_buffers_in_vertex_stage,
+        maxStorageTexturesInVertexStage: l.max_storage_textures_in_vertex_stage,
+        maxStorageBuffersInFragmentStage: l.max_storage_buffers_in_fragment_stage,
+        maxStorageTexturesInFragmentStage: l.max_storage_textures_in_fragment_stage,
+    }
+}
+
+pub fn component_swizzle_to_native(s: wgpu::ComponentSwizzle) -> native::WGPUComponentSwizzle {
+    match s {
+        wgpu::ComponentSwizzle::Zero => native::WGPUComponentSwizzle_Zero,
+        wgpu::ComponentSwizzle::One => native::WGPUComponentSwizzle_One,
+        wgpu::ComponentSwizzle::R => native::WGPUComponentSwizzle_R,
+        wgpu::ComponentSwizzle::G => native::WGPUComponentSwizzle_G,
+        wgpu::ComponentSwizzle::B => native::WGPUComponentSwizzle_B,
+        wgpu::ComponentSwizzle::A => native::WGPUComponentSwizzle_A,
+    }
+}
+
 pub fn native_limits_from_wgpu(l: &wgpu::Limits) -> native::WGPUNativeLimits {
     let mut out: native::WGPUNativeLimits = unsafe { std::mem::zeroed() };
     out.chain = native::WGPUChainedStruct {
@@ -727,6 +763,7 @@ pub fn native_limits_from_wgpu(l: &wgpu::Limits) -> native::WGPUNativeLimits {
 pub fn map_limits(
     c: &native::WGPULimits,
     extras: Option<&native::WGPUNativeLimits>,
+    compatibility: &native::WGPUCompatibilityModeLimits,
 ) -> wgpu::Limits {
     let mut l = wgpu::Limits::default();
     // wgpuAdapterGetLimits / wgpuDeviceGetLimits always fill all standard fields with the real
@@ -814,6 +851,22 @@ pub fn map_limits(
         c.maxComputeWorkgroupsPerDimension
     );
     set!(max_immediate_size, c.maxImmediateSize);
+    set!(
+        max_storage_buffers_in_vertex_stage,
+        compatibility.maxStorageBuffersInVertexStage
+    );
+    set!(
+        max_storage_textures_in_vertex_stage,
+        compatibility.maxStorageTexturesInVertexStage
+    );
+    set!(
+        max_storage_buffers_in_fragment_stage,
+        compatibility.maxStorageBuffersInFragmentStage
+    );
+    set!(
+        max_storage_textures_in_fragment_stage,
+        compatibility.maxStorageTexturesInFragmentStage
+    );
     if let Some(n) = extras {
         set!(max_non_sampler_bindings, n.maxNonSamplerBindings);
         set!(
@@ -916,6 +969,7 @@ pub fn map_texture_format(v: native::WGPUTextureFormat) -> Option<wgpu::TextureF
     use wgpu::{AstcBlock, AstcChannel, TextureFormat as TF};
     match v {
         native::WGPUTextureFormat_Undefined => None,
+        WGPU_NATIVE_TEXTURE_FORMAT_R64_UINT => Some(TF::R64Uint),
         native::WGPUTextureFormat_R8Unorm => Some(TF::R8Unorm),
         native::WGPUTextureFormat_R8Snorm => Some(TF::R8Snorm),
         native::WGPUTextureFormat_R8Uint => Some(TF::R8Uint),

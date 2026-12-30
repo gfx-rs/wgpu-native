@@ -280,12 +280,24 @@ impl TextureInterface for CTexture {
                 .map(conv::texture_usage_to_wgpu_native)
                 .unwrap_or(0),
         };
-        let c_desc = native::WGPUTextureViewDescriptor {
-            nextInChain: if extras.usage != 0 {
-                &mut extras.chain
-            } else {
-                std::ptr::null_mut()
+        let mut swizzle = native::WGPUTextureComponentSwizzleDescriptor {
+            chain: native::WGPUChainedStruct {
+                next: if extras.usage != 0 {
+                    &mut extras.chain
+                } else {
+                    std::ptr::null_mut()
+                },
+                sType: native::WGPUSType_TextureComponentSwizzleDescriptor,
             },
+            swizzle: native::WGPUTextureComponentSwizzle {
+                r: conv::component_swizzle_to_native(desc.swizzle.r),
+                g: conv::component_swizzle_to_native(desc.swizzle.g),
+                b: conv::component_swizzle_to_native(desc.swizzle.b),
+                a: conv::component_swizzle_to_native(desc.swizzle.a),
+            },
+        };
+        let c_desc = native::WGPUTextureViewDescriptor {
+            nextInChain: &mut swizzle.chain,
             label: label_sv,
             format: desc
                 .format

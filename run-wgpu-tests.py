@@ -206,13 +206,25 @@ def main():
         #   (which pulls in wgpu-native -> wgpu-core -> naga) inherently breaks it.
         # - device_lifetime_check / mem_leaks: assert on `Instance::generate_report()`,
         #   which the C backend doesn't implement (returns None -> `.unwrap()` panics).
-        exclude = (
-            "not ("
-            "binary(wgpu-dependency)"
-            " or test(device_lifetime_check)"
-            " or test(/mem_leaks::/)"
-            ")"
+        # - Tests that use the Rust types of wgpu-core or wgpu-hal directly (`as_core`, `as_hal`).
+        # - shader_compile_error: needs the chain of error sources, C has only the message.
+        # - Tests of things that are not in wgpu.h yet: the flags and intersection index of
+        #   TLAS instances, ray tracing passes, and Snorm10_10_10_2.
+        excluded = (
+            "binary(wgpu-dependency)",
+            "test(device_lifetime_check)",
+            "test(/mem_leaks::/)",
+            "test(/(buffer|device)_destroy_while_(reading|writing)_mapped_buffer/)",
+            "test(mark_uninitialized_zeroes_texture)",
+            "test(mark_externally_initialized_skips_lazy_clear)",
+            "test(wait_on_failed_submission)",
+            "test(shader_compile_error)",
+            "test(invalid_instance_flags)",
+            "test(intersection_index_no_feature)",
+            "test(ray_tracing_pass_no_feature)",
+            "test(vertex_formats_snorm10_10_10_2)",
         )
+        exclude = "not (" + " or ".join(excluded) + ")"
         try:
             run("cargo", "xtask", "test", "-E", exclude, cwd=LOCAL_WGPU)
         except subprocess.CalledProcessError as e:
