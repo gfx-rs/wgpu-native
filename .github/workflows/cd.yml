@@ -27,7 +27,7 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-    branches: [trunk, v31]
+    branches: [trunk]
   pull_request:
 
 permissions: {}
