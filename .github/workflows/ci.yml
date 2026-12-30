@@ -4,6 +4,8 @@ name: CI
 
 on:
   pull_request:
+  push:
+    branches: [v31]
   # Runs on `trunk` to save the build caches that pull requests read.
   schedule:
     - cron: "0 6 * * *"
