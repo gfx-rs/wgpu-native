@@ -317,10 +317,10 @@ index d4d9c929b..f1873e4ec 100644
              let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
              desc.backend_options.dx12.shader_compiler = Dx12Compiler::StaticDxc;
 diff --git a/wgpu-info/src/tests.rs b/wgpu-info/src/tests.rs
-index faacd8cfd..f976692d5 100644
+index faacd8cfd..a15af4250 100644
 --- a/wgpu-info/src/tests.rs
 +++ b/wgpu-info/src/tests.rs
-@@ -1,4 +1,128 @@
+@@ -1,4 +1,130 @@
 -use std::{fs::File, io::BufWriter};
 +use std::{collections::BTreeMap, fs::File, io::BufWriter};
 +
@@ -359,7 +359,9 @@ index faacd8cfd..f976692d5 100644
 +const NOT_IN_C_API: wgpu::Features = wgpu::Features::DEBUG_PRINTF
 +    .union(wgpu::Features::COMPUTE_PIPELINE_SUBGROUP_SIZE)
 +    .union(wgpu::Features::UNRESTRICTED_BYTES_PER_ROW)
-+    .union(wgpu::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES);
++    .union(wgpu::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES)
++    .union(wgpu::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES_INDIRECT)
++    .union(wgpu::Features::EXPERIMENTAL_RAY_TRACING_INVOCATION_REORDER);
 +
 +fn normalize(dev: &crate::report::AdapterReport) -> NormalizedAdapter<'_> {
 +    let texture_format_features = dev
@@ -450,7 +452,7 @@ index faacd8cfd..f976692d5 100644
  
  const ENV_VAR_SAVE: &str = "WGPU_INFO_SAVE_GPUCONFIG_REPORT";
  
-@@ -10,7 +134,7 @@ const ENV_VAR_SAVE: &str = "WGPU_INFO_SAVE_GPUCONFIG_REPORT";
+@@ -10,7 +136,7 @@ const ENV_VAR_SAVE: &str = "WGPU_INFO_SAVE_GPUCONFIG_REPORT";
  // Needs to be kept in sync with the test in xtask/src/test.rs
  #[test]
  fn generate_gpuconfig_report() {

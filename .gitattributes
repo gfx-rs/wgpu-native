@@ -1,0 +1,2 @@
+# Patches must keep their line endings on Windows
+*.patch -text

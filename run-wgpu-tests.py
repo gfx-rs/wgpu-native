@@ -38,7 +38,8 @@ def clone_at_commit(commit: str, offline: bool):
     if not LOCAL_WGPU.exists():
         if offline:
             sys.exit("Offline setup requires an existing clean wgpu checkout")
-        run("git", "clone", "--no-checkout", UPSTREAM_URL, str(LOCAL_WGPU))
+        # the patches need the line endings of the repository, also on Windows
+        run("git", "clone", "--no-checkout", "--config", "core.autocrlf=false", UPSTREAM_URL, str(LOCAL_WGPU))
     elif subprocess.check_output(["git", "-C", str(LOCAL_WGPU), "status", "--porcelain"]).strip():
         sys.exit("Refusing to overwrite a modified wgpu checkout; use --no-setup or a fresh --work-dir")
     if not offline:
@@ -218,6 +219,7 @@ def main():
             "test(mark_uninitialized_zeroes_texture)",
             "test(mark_externally_initialized_skips_lazy_clear)",
             "test(wait_on_failed_submission)",
+            "test(transient_buffers_release_memory_blocks)",
             "test(shader_compile_error)",
             "test(invalid_instance_flags)",
             "test(intersection_index_no_feature)",
