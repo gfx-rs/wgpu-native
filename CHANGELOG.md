@@ -37,7 +37,11 @@ By @inner-daemons in [#594](https://github.com/gfx-rs/wgpu-native/pull/594), wit
 - `...EncoderSetImmediates` removed from wgpu.h as it's now in webgpu.h, with `size_bytes` renamed to `size` and argument order adjusted. By @Vipitis in [#592](https://github.com/gfx-rs/wgpu-native/pull/592).
 - moved 16bit norm textures into spec and out of wgpu.h `WGPUNativeTextureFormat_Rgba16Unorm` -> `WGPUTextureFormat_RGBA16Unorm`. by @Vipitis in [#tbd](tbd)
 - Immediates no longer uses `WGPUPipelineLayoutExtras` chain, the `WGPUPipelineLayoutDescriptor` takes `uint32_t immediateSize` directily. By @Vipitis in [#583](https://github.com/gfx-rs/wgpu-native/pull/583).
-- Updated all wgpu crates to the wgpu 30 revision `1a3a4cc27d8082dfd07beaf76dcf3dfb78dda321`.
+- Updated all wgpu crates to 31.0.1, and the minimum Rust version to 1.95. The port of wgpu-native to the `Arc` API of wgpu-core 31 is by @matthargett.
+- `WGPUNativeLimits` has new fields: callers must set every field they do not use to `WGPU_LIMIT_U32_UNDEFINED`. A zeroed field requests a limit of 0, e.g. no storage buffers for `maxBuffersAndAccelerationStructuresPerShaderStage`.
+- Programs that link the static library on macOS and iOS must now also link the CoreGraphics framework.
+- `wgpuGenerateReport` reports zeros, because wgpu-core no longer has registries.
+- `WGPUNativeFeature_VulkanGoogleDisplayTiming` and the `WGPUNativeFeature_VulkanExternalMemory*` features are no longer reported: wgpu enables the Vulkan extensions whenever the adapter has them.
 - `wgpuBufferMayAsync` now correctly handles the case where `size` is `WGPU_WHOLE_MAP_SIZE`. By @Vipitis in [#602](https://github.com/gfx-rs/wgpu-native/pull/602).
 
 ### Changed
