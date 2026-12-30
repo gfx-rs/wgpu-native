@@ -26,6 +26,11 @@ By @inner-daemons in [#594](https://github.com/gfx-rs/wgpu-native/pull/594), wit
 - Support OpenHarmonyOS raw-window-handle. By @richerfu in [#626](https://github.com/gfx-rs/wgpu-native/pull/626).
 
 ### Fixed
+- A size of 0 for an index or vertex buffer, buffer clear, or bind group entry no longer aborts: wgpu-core validates it. A null vertex buffer unbinds the slot.
+- Null bind group layouts in `WGPUPipelineLayoutDescriptor` are gaps, instead of aborting.
+- `WGPUCompatibilityModeLimits` is supported for queries and requests, and limits structs are found anywhere in the output chain.
+- `WGPUTextureBindingViewDimension`, `WGPUTextureComponentSwizzleDescriptor`, `wgpuTextureGetTextureBindingViewDimension` and the debug markers of render bundles are implemented.
+- `WGPUFeatureName_CoreFeaturesAndLimits`, `WGPUFeatureName_TextureComponentSwizzle`, `WGPUDownlevelFlags_LinearInterpolation` and `WGPUDownlevelFlags_ArbitraryBindingViewDimensions` are reported.
 - Track surface acquisitions by texture identity and retain the surface until its textures are released. Dropping an older presented or discarded texture no longer discards a newer frame; unconfiguration releases outstanding acquisitions, and destroyed textures do not trigger duplicate discard failures. By @matthargett.
 - Populate and free adapter-info extras anywhere in the output chain, not only at its head. By @matthargett.
 - Initialize every native limit to its undefined sentinel; accept external-texture binding layouts; expose valid acceleration-structure buffer usages and atomic texture constants; handle unavailable presentation timestamps and surface-discard validation errors without aborting. By @matthargett.

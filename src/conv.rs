@@ -539,7 +539,8 @@ pub(crate) unsafe fn map_device_descriptor<'a>(
                 Some(required_limits) => unsafe {
                     follow_chain!(
                         map_required_limits((required_limits, base_limits),
-                        WGPUSType_NativeLimits => native::WGPUNativeLimits)
+                        WGPUSType_NativeLimits => native::WGPUNativeLimits,
+                        WGPUSType_CompatibilityModeLimits => native::WGPUCompatibilityModeLimits)
                     )
                 },
                 None => base_limits,
@@ -566,15 +567,8 @@ pub unsafe fn map_pipeline_layout_descriptor<'a>(
 ) -> wgc::binding_model::PipelineLayoutDescriptor<'a> {
     let bind_group_layouts = make_slice(des.bindGroupLayouts, des.bindGroupLayoutCount)
         .iter()
-        .map(|layout| {
-            Some(
-                layout
-                    .as_ref()
-                    .expect("invalid bind group layout for pipeline layout descriptor")
-                    .raw
-                    .clone(),
-            )
-        })
+        // A null layout is a gap: a bind group that the pipeline does not use.
+        .map(|layout| layout.as_ref().map(|layout| layout.raw.clone()))
         .collect::<Vec<_>>();
 
     let immediate_size = des.immediateSize;
@@ -624,54 +618,60 @@ pub fn write_limits_struct(wgt_limits: wgt::Limits, limits: &mut native::WGPULim
     limits.maxComputeWorkgroupsPerDimension = wgt_limits.max_compute_workgroups_per_dimension;
     limits.maxImmediateSize = wgt_limits.max_immediate_size;
 
-    if let Some(native::WGPUChainedStruct {
-        sType: native::WGPUSType_NativeLimits,
-        ..
-    }) = unsafe { limits.nextInChain.as_ref() }
-    {
-        unsafe {
-            let native_limits = std::mem::transmute::<
-                *mut native::WGPUChainedStruct,
-                *mut native::WGPUNativeLimits,
-            >(limits.nextInChain);
-            (*native_limits).maxNonSamplerBindings = wgt_limits.max_non_sampler_bindings;
-            (*native_limits).maxBindingArrayElementsPerShaderStage =
+    let mut chain = limits.nextInChain;
+    while let Some(next) = unsafe { chain.as_ref() } {
+        if next.sType == native::WGPUSType_NativeLimits {
+            let native_limits = unsafe { &mut *chain.cast::<native::WGPUNativeLimits>() };
+            native_limits.maxNonSamplerBindings = wgt_limits.max_non_sampler_bindings;
+            native_limits.maxBindingArrayElementsPerShaderStage =
                 wgt_limits.max_binding_array_elements_per_shader_stage;
-            (*native_limits).maxBindingArraySamplerElementsPerShaderStage =
+            native_limits.maxBindingArraySamplerElementsPerShaderStage =
                 wgt_limits.max_binding_array_sampler_elements_per_shader_stage;
-            (*native_limits).maxMultiviewViewCount = wgt_limits.max_multiview_view_count;
-            (*native_limits).maxBindingArrayAccelerationStructureElementsPerShaderStage =
+            native_limits.maxMultiviewViewCount = wgt_limits.max_multiview_view_count;
+            native_limits.maxBindingArrayAccelerationStructureElementsPerShaderStage =
                 wgt_limits.max_binding_array_acceleration_structure_elements_per_shader_stage;
-            (*native_limits).maxTaskWorkgroupTotalCount = wgt_limits.max_task_workgroup_total_count;
-            (*native_limits).maxTaskWorkgroupsPerDimension =
+            native_limits.maxTaskWorkgroupTotalCount = wgt_limits.max_task_workgroup_total_count;
+            native_limits.maxTaskWorkgroupsPerDimension =
                 wgt_limits.max_task_workgroups_per_dimension;
-            (*native_limits).maxMeshWorkgroupTotalCount = wgt_limits.max_mesh_workgroup_total_count;
-            (*native_limits).maxMeshWorkgroupsPerDimension =
+            native_limits.maxMeshWorkgroupTotalCount = wgt_limits.max_mesh_workgroup_total_count;
+            native_limits.maxMeshWorkgroupsPerDimension =
                 wgt_limits.max_mesh_workgroups_per_dimension;
-            (*native_limits).maxTaskInvocationsPerWorkgroup =
+            native_limits.maxTaskInvocationsPerWorkgroup =
                 wgt_limits.max_task_invocations_per_workgroup;
-            (*native_limits).maxTaskInvocationsPerDimension =
+            native_limits.maxTaskInvocationsPerDimension =
                 wgt_limits.max_task_invocations_per_dimension;
-            (*native_limits).maxMeshInvocationsPerWorkgroup =
+            native_limits.maxMeshInvocationsPerWorkgroup =
                 wgt_limits.max_mesh_invocations_per_workgroup;
-            (*native_limits).maxMeshInvocationsPerDimension =
+            native_limits.maxMeshInvocationsPerDimension =
                 wgt_limits.max_mesh_invocations_per_dimension;
-            (*native_limits).maxTaskPayloadSize = wgt_limits.max_task_payload_size;
-            (*native_limits).maxMeshOutputVertices = wgt_limits.max_mesh_output_vertices;
-            (*native_limits).maxMeshOutputPrimitives = wgt_limits.max_mesh_output_primitives;
-            (*native_limits).maxMeshOutputLayers = wgt_limits.max_mesh_output_layers;
-            (*native_limits).maxMeshMultiviewViewCount = wgt_limits.max_mesh_multiview_view_count;
-            (*native_limits).maxBlasPrimitiveCount = wgt_limits.max_blas_primitive_count;
-            (*native_limits).maxBlasGeometryCount = wgt_limits.max_blas_geometry_count;
-            (*native_limits).maxTlasInstanceCount = wgt_limits.max_tlas_instance_count;
-            (*native_limits).maxAccelerationStructuresPerShaderStage =
+            native_limits.maxTaskPayloadSize = wgt_limits.max_task_payload_size;
+            native_limits.maxMeshOutputVertices = wgt_limits.max_mesh_output_vertices;
+            native_limits.maxMeshOutputPrimitives = wgt_limits.max_mesh_output_primitives;
+            native_limits.maxMeshOutputLayers = wgt_limits.max_mesh_output_layers;
+            native_limits.maxMeshMultiviewViewCount = wgt_limits.max_mesh_multiview_view_count;
+            native_limits.maxBlasPrimitiveCount = wgt_limits.max_blas_primitive_count;
+            native_limits.maxBlasGeometryCount = wgt_limits.max_blas_geometry_count;
+            native_limits.maxTlasInstanceCount = wgt_limits.max_tlas_instance_count;
+            native_limits.maxAccelerationStructuresPerShaderStage =
                 wgt_limits.max_acceleration_structures_per_shader_stage;
-            (*native_limits).maxBuffersAndAccelerationStructuresPerShaderStage =
+            native_limits.maxBuffersAndAccelerationStructuresPerShaderStage =
                 wgt_limits.max_buffers_and_acceleration_structures_per_shader_stage;
-            (*native_limits).maxRayDispatchCount = wgt_limits.max_ray_dispatch_count;
-            (*native_limits).maxRayRecursionDepth = wgt_limits.max_ray_recursion_depth;
+            native_limits.maxRayDispatchCount = wgt_limits.max_ray_dispatch_count;
+            native_limits.maxRayRecursionDepth = wgt_limits.max_ray_recursion_depth;
+        } else if next.sType == native::WGPUSType_CompatibilityModeLimits {
+            let compatibility =
+                unsafe { &mut *chain.cast::<native::WGPUCompatibilityModeLimits>() };
+            compatibility.maxStorageBuffersInVertexStage =
+                wgt_limits.max_storage_buffers_in_vertex_stage;
+            compatibility.maxStorageTexturesInVertexStage =
+                wgt_limits.max_storage_textures_in_vertex_stage;
+            compatibility.maxStorageBuffersInFragmentStage =
+                wgt_limits.max_storage_buffers_in_fragment_stage;
+            compatibility.maxStorageTexturesInFragmentStage =
+                wgt_limits.max_storage_textures_in_fragment_stage;
         }
-    };
+        chain = next.next;
+    }
 }
 
 #[inline]
@@ -679,6 +679,7 @@ pub fn map_required_limits(
     limits: &native::WGPULimits,
     base_limits: wgt::Limits,
     extras: Option<&native::WGPUNativeLimits>,
+    compatibility: Option<&native::WGPUCompatibilityModeLimits>,
 ) -> wgt::Limits {
     let mut wgt_limits = base_limits;
     if limits.maxTextureDimension1D != native::WGPU_LIMIT_U32_UNDEFINED {
@@ -779,6 +780,23 @@ pub fn map_required_limits(
     }
     if limits.maxImmediateSize != native::WGPU_LIMIT_U32_UNDEFINED {
         wgt_limits.max_immediate_size = limits.maxImmediateSize;
+    }
+    if let Some(limits) = compatibility {
+        if limits.maxStorageBuffersInVertexStage != native::WGPU_LIMIT_U32_UNDEFINED {
+            wgt_limits.max_storage_buffers_in_vertex_stage = limits.maxStorageBuffersInVertexStage;
+        }
+        if limits.maxStorageTexturesInVertexStage != native::WGPU_LIMIT_U32_UNDEFINED {
+            wgt_limits.max_storage_textures_in_vertex_stage =
+                limits.maxStorageTexturesInVertexStage;
+        }
+        if limits.maxStorageBuffersInFragmentStage != native::WGPU_LIMIT_U32_UNDEFINED {
+            wgt_limits.max_storage_buffers_in_fragment_stage =
+                limits.maxStorageBuffersInFragmentStage;
+        }
+        if limits.maxStorageTexturesInFragmentStage != native::WGPU_LIMIT_U32_UNDEFINED {
+            wgt_limits.max_storage_textures_in_fragment_stage =
+                limits.maxStorageTexturesInFragmentStage;
+        }
     }
     if let Some(limits) = extras {
         if limits.maxNonSamplerBindings != native::WGPU_LIMIT_U32_UNDEFINED {
@@ -1487,6 +1505,12 @@ pub fn map_features(features: &[native::WGPUFeatureName]) -> wgt::Features {
 pub fn features_to_native(features: wgt::Features) -> Vec<native::WGPUFeatureName> {
     let mut temp = Vec::new();
 
+    if features.contains(wgt::Features::CORE_FEATURES_AND_LIMITS) {
+        temp.push(native::WGPUFeatureName_CoreFeaturesAndLimits);
+    }
+    if features.contains(wgt::Features::TEXTURE_COMPONENT_SWIZZLE) {
+        temp.push(native::WGPUFeatureName_TextureComponentSwizzle);
+    }
     if features.contains(wgt::Features::DEPTH_CLIP_CONTROL) {
         temp.push(native::WGPUFeatureName_DepthClipControl);
     }
@@ -1728,6 +1752,8 @@ pub fn map_feature(feature: native::WGPUFeatureName) -> Option<wgt::Features> {
     use wgt::Features;
 
     match feature {
+        native::WGPUFeatureName_CoreFeaturesAndLimits => Some(Features::CORE_FEATURES_AND_LIMITS),
+        native::WGPUFeatureName_TextureComponentSwizzle => Some(Features::TEXTURE_COMPONENT_SWIZZLE),
         native::WGPUFeatureName_DepthClipControl => Some(Features::DEPTH_CLIP_CONTROL),
         native::WGPUFeatureName_Depth32FloatStencil8 => Some(Features::DEPTH32FLOAT_STENCIL8),
         native::WGPUFeatureName_TextureCompressionBC => Some(Features::TEXTURE_COMPRESSION_BC),
@@ -1913,7 +1939,6 @@ pub fn map_bind_group_entry<'a>(
                         .clone(),
                     offset: entry.offset,
                     size: match entry.size {
-                        0 => panic!("invalid size"),
                         WGPU_WHOLE_SIZE => None,
                         s => Some(s),
                     },
@@ -2209,6 +2234,39 @@ pub fn map_texture_descriptor_usage(
     extras: Option<&native::WGPUWgpuTextureUsageExtras>,
 ) -> Option<wgt::TextureUsages> {
     map_texture_usage(descriptor.usage, extras)
+}
+
+pub fn map_texture_binding_view_dimension(
+    _descriptor: &native::WGPUTextureDescriptor,
+    extras: Option<&native::WGPUTextureBindingViewDimension>,
+) -> Option<wgt::TextureViewDimension> {
+    extras.and_then(|extras| map_texture_view_dimension(extras.textureBindingViewDimension))
+}
+
+pub fn map_texture_view_swizzle(
+    _descriptor: &native::WGPUTextureViewDescriptor,
+    extras: Option<&native::WGPUTextureComponentSwizzleDescriptor>,
+) -> wgt::TextureComponentSwizzle {
+    let map = |value, default| match value {
+        native::WGPUComponentSwizzle_Undefined => default,
+        native::WGPUComponentSwizzle_Zero => wgt::ComponentSwizzle::Zero,
+        native::WGPUComponentSwizzle_One => wgt::ComponentSwizzle::One,
+        native::WGPUComponentSwizzle_R => wgt::ComponentSwizzle::R,
+        native::WGPUComponentSwizzle_G => wgt::ComponentSwizzle::G,
+        native::WGPUComponentSwizzle_B => wgt::ComponentSwizzle::B,
+        native::WGPUComponentSwizzle_A => wgt::ComponentSwizzle::A,
+        _ => panic!("invalid component swizzle: {value}"),
+    };
+    let default = wgt::TextureComponentSwizzle::default();
+    match extras {
+        Some(extras) => wgt::TextureComponentSwizzle {
+            r: map(extras.swizzle.r, default.r),
+            g: map(extras.swizzle.g, default.g),
+            b: map(extras.swizzle.b, default.b),
+            a: map(extras.swizzle.a, default.a),
+        },
+        None => default,
+    }
 }
 
 pub fn map_texture_view_usage(
@@ -2699,6 +2757,8 @@ pub fn map_downlevel_capabilities(
     flags |= native::WGPUDownlevelFlags_ShaderF16InF32;
     flag!(MSL2_1 => WGPUDownlevelFlags_Msl21);
     flag!(TEXTURE_COMPRESSION => WGPUDownlevelFlags_TextureCompression);
+    flag!(LINEAR_INTERPOLATION => WGPUDownlevelFlags_LinearInterpolation);
+    flag!(ARBITRARY_BINDING_VIEW_DIMENSIONS => WGPUDownlevelFlags_ArbitraryBindingViewDimensions);
 
     let shader_model = match caps.shader_model {
         wgt::ShaderModel::Sm2 => native::WGPUShaderModel_Sm2,
