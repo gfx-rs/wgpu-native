@@ -1,0 +1,582 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 9dd4f9d32..30e683ecb 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,6 @@
+ [workspace]
+ resolver = "3"
+-members = [
++members = ["wgpu-c-backend",
+     "cts_runner",
+     "deno_webgpu",
+ 
+@@ -32,7 +32,7 @@ members = [
+     "xtask",
+ ]
+ exclude = []
+-default-members = [
++default-members = ["wgpu-c-backend",
+     "benches",
+     "examples/features",
+     "examples/standalone/*",
+@@ -346,6 +346,10 @@ ndk-sys = "0.6"
+ 
+ # These overrides allow our examples to explicitly depend on release crates
+ [patch.crates-io]
++wgpu-core = { path = "./wgpu-core" }
++wgpu-hal = { path = "./wgpu-hal" }
++wgpu-types = { path = "./wgpu-types" }
++naga = { path = "./naga" }
+ wgpu = { path = "./wgpu" }
+ 
+ [profile.release]
+diff --git a/benches/Cargo.toml b/benches/Cargo.toml
+index 0de873dbb..27898429c 100644
+--- a/benches/Cargo.toml
++++ b/benches/Cargo.toml
+@@ -54,3 +54,6 @@ nanorand.workspace = true
+ pollster.workspace = true
+ rayon.workspace = true
+ wgpu.workspace = true
++
++[dependencies]
++wgpu-c-backend = { path = "../wgpu-c-backend" }
+diff --git a/benches/src/lib.rs b/benches/src/lib.rs
+index a34b21e7c..62ec5544a 100644
+--- a/benches/src/lib.rs
++++ b/benches/src/lib.rs
+@@ -23,6 +23,7 @@
+ //!
+ //! By default all tests run for 2 seconds, but this can be overridden
+ //! by individual tests.
++extern crate wgpu_c_backend;
+ 
+ use std::{collections::HashMap, io::IsTerminal, time::Duration};
+ 
+diff --git a/examples/bug-repro/01_texture_atomic_bug/Cargo.toml b/examples/bug-repro/01_texture_atomic_bug/Cargo.toml
+index f97e138d8..f892153a0 100644
+--- a/examples/bug-repro/01_texture_atomic_bug/Cargo.toml
++++ b/examples/bug-repro/01_texture_atomic_bug/Cargo.toml
+@@ -8,6 +8,7 @@ publish = false
+ workspace = true
+ 
+ [dependencies]
++wgpu-c-backend = { path = "../../../wgpu-c-backend" }
+ env_logger.workspace = true
+ pollster.workspace = true
+ wgpu.workspace = true
+diff --git a/examples/bug-repro/01_texture_atomic_bug/src/main.rs b/examples/bug-repro/01_texture_atomic_bug/src/main.rs
+index b4930ed3a..8c9f341b6 100644
+--- a/examples/bug-repro/01_texture_atomic_bug/src/main.rs
++++ b/examples/bug-repro/01_texture_atomic_bug/src/main.rs
+@@ -4,6 +4,7 @@
+ //! The bug does not reproduce with `MTL_SHADER_VALIDATION=1`.
+ //! Known to reproduce on Apple M4 Max, macOS 26.3 (Tahoe).
+ //! Dropped writes appear as various tile-shaped black holes that flicker around each frame.
++extern crate wgpu_c_backend;
+ 
+ use std::sync::Arc;
+ 
+diff --git a/examples/bug-repro/02_present_bugs/Cargo.toml b/examples/bug-repro/02_present_bugs/Cargo.toml
+index 79fd5c1d8..98b454d7e 100644
+--- a/examples/bug-repro/02_present_bugs/Cargo.toml
++++ b/examples/bug-repro/02_present_bugs/Cargo.toml
+@@ -8,6 +8,7 @@ publish = false
+ workspace = true
+ 
+ [dependencies]
++wgpu-c-backend = { path = "../../../wgpu-c-backend" }
+ env_logger.workspace = true
+ pollster.workspace = true
+ wgpu.workspace = true
+diff --git a/examples/bug-repro/02_present_bugs/src/main.rs b/examples/bug-repro/02_present_bugs/src/main.rs
+index 4ae0a0224..2cd2af426 100644
+--- a/examples/bug-repro/02_present_bugs/src/main.rs
++++ b/examples/bug-repro/02_present_bugs/src/main.rs
+@@ -2,6 +2,7 @@
+ //!
+ //! The 2 current bugs being tested are presentation after no usage of surface texture
+ //! and queue destruction immediately after present
++extern crate wgpu_c_backend;
+ 
+ use std::sync::Arc;
+ 
+diff --git a/examples/features/Cargo.toml b/examples/features/Cargo.toml
+index a2592d855..ddc8f892a 100644
+--- a/examples/features/Cargo.toml
++++ b/examples/features/Cargo.toml
+@@ -27,6 +27,7 @@ webgpu = ["wgpu/webgpu"]
+ exhaust = ["wgpu/exhaust"]
+ 
+ [dependencies]
++wgpu-c-backend = { path = "../../wgpu-c-backend" }
+ bytemuck.workspace = true
+ cfg-if.workspace = true
+ encase = { workspace = true }
+diff --git a/examples/features/src/lib.rs b/examples/features/src/lib.rs
+index f2869d00e..fec13a3d3 100644
+--- a/examples/features/src/lib.rs
++++ b/examples/features/src/lib.rs
+@@ -1,5 +1,6 @@
+ #![allow(clippy::arc_with_non_send_sync, reason = "False positive on wasm")]
+ #![warn(clippy::allow_attributes)]
++extern crate wgpu_c_backend;
+ 
+ pub mod framework;
+ pub mod utils;
+diff --git a/examples/features/src/main.rs b/examples/features/src/main.rs
+index da910de5a..70a6e6fa7 100644
+--- a/examples/features/src/main.rs
++++ b/examples/features/src/main.rs
+@@ -1,3 +1,4 @@
++extern crate wgpu_c_backend;
+ struct ExampleDesc {
+     name: &'static str,
+     function: fn(),
+diff --git a/examples/standalone/01_hello_compute/Cargo.toml b/examples/standalone/01_hello_compute/Cargo.toml
+index 2066c6d6f..41ae1a628 100644
+--- a/examples/standalone/01_hello_compute/Cargo.toml
++++ b/examples/standalone/01_hello_compute/Cargo.toml
+@@ -7,6 +7,7 @@ publish = false
+ [lints]
+ 
+ [dependencies]
++wgpu-c-backend = { path = "../../../wgpu-c-backend" }
+ bytemuck = { version = "1.22.0", features = ["extern_crate_alloc"] }
+ env_logger = "0.11"
+ pollster = "1.0"
+diff --git a/examples/standalone/01_hello_compute/src/main.rs b/examples/standalone/01_hello_compute/src/main.rs
+index b2f6efed9..a33f92905 100644
+--- a/examples/standalone/01_hello_compute/src/main.rs
++++ b/examples/standalone/01_hello_compute/src/main.rs
+@@ -1,3 +1,4 @@
++extern crate wgpu_c_backend;
+ /// To serve as an introduction to the wgpu api, we will implement a simple
+ /// compute shader which takes a list of numbers on the CPU and doubles them on the GPU.
+ ///
+diff --git a/examples/standalone/02_hello_window/Cargo.toml b/examples/standalone/02_hello_window/Cargo.toml
+index 2af447e82..b6117bf1c 100644
+--- a/examples/standalone/02_hello_window/Cargo.toml
++++ b/examples/standalone/02_hello_window/Cargo.toml
+@@ -7,6 +7,7 @@ publish = false
+ [lints]
+ 
+ [dependencies]
++wgpu-c-backend = { path = "../../../wgpu-c-backend" }
+ env_logger = "0.11"
+ pollster = "1.0"
+ wgpu = "31.0.0"
+diff --git a/examples/standalone/02_hello_window/src/main.rs b/examples/standalone/02_hello_window/src/main.rs
+index d8ec4271b..71966e2d2 100644
+--- a/examples/standalone/02_hello_window/src/main.rs
++++ b/examples/standalone/02_hello_window/src/main.rs
+@@ -1,3 +1,4 @@
++extern crate wgpu_c_backend;
+ use std::sync::Arc;
+ 
+ use winit::{
+diff --git a/examples/standalone/03_hdr_surface/Cargo.toml b/examples/standalone/03_hdr_surface/Cargo.toml
+index e754a0153..d1770484e 100644
+--- a/examples/standalone/03_hdr_surface/Cargo.toml
++++ b/examples/standalone/03_hdr_surface/Cargo.toml
+@@ -7,6 +7,7 @@ publish = false
+ [lints]
+ 
+ [dependencies]
++wgpu-c-backend = { path = "../../../wgpu-c-backend" }
+ wgpu = "31.0.0"
+ winit = { version = "0.30.8", features = ["android-native-activity"] }
+ 
+diff --git a/examples/standalone/03_hdr_surface/src/main.rs b/examples/standalone/03_hdr_surface/src/main.rs
+index 13deba854..96e23a4eb 100644
+--- a/examples/standalone/03_hdr_surface/src/main.rs
++++ b/examples/standalone/03_hdr_surface/src/main.rs
+@@ -18,6 +18,7 @@
+ //! hdr10`; on the web: a `?mode=` query parameter) — to force a particular color
+ //! space instead of auto-picking.
+ //! Set `WGPU_BACKEND=vulkan` to force the backend.
++extern crate wgpu_c_backend;
+ 
+ use std::sync::Arc;
+ 
+diff --git a/examples/standalone/custom_backend/Cargo.toml b/examples/standalone/custom_backend/Cargo.toml
+index b620eaf41..85f23c4a8 100644
+--- a/examples/standalone/custom_backend/Cargo.toml
++++ b/examples/standalone/custom_backend/Cargo.toml
+@@ -11,6 +11,7 @@ default = ["web"]
+ web = ["wgpu/web"]
+ 
+ [dependencies]
++wgpu-c-backend = { path = "../../../wgpu-c-backend" }
+ wgpu = { version = "31.0.0", features = [
+     "custom",
+     "wgsl",
+diff --git a/examples/standalone/custom_backend/src/main.rs b/examples/standalone/custom_backend/src/main.rs
+index 1582bcc7d..41573af17 100644
+--- a/examples/standalone/custom_backend/src/main.rs
++++ b/examples/standalone/custom_backend/src/main.rs
+@@ -1,3 +1,4 @@
++extern crate wgpu_c_backend;
+ use std::marker::PhantomData;
+ 
+ use custom::{Counter, CustomShaderModule};
+diff --git a/tests/Cargo.toml b/tests/Cargo.toml
+index 25258ae0d..a128dcd7d 100644
+--- a/tests/Cargo.toml
++++ b/tests/Cargo.toml
+@@ -46,6 +46,7 @@ test-build-with-profiling = ["profiling/type-check"]
+ # dev-dependencies will make the dependency graph just a bit shallower, and makes
+ # `cargo clippy -- -Wunused-crate-dependencies` give fewer false positives.
+ [dependencies]
++wgpu-c-backend = { path = "../wgpu-c-backend" }
+ # Passthrough backend uses as_hal for the GLES backend, and there's not a great way to cfg-gate that.
+ # These are all enabled for any testing on CI anyway, and won't do anything if no devices are detected.
+ wgpu = { workspace = true, features = ["noop", "gles", "webgl", "angle", "counters", "glsl"] }
+diff --git a/tests/src/lib.rs b/tests/src/lib.rs
+index c819a1dad..153e4e275 100644
+--- a/tests/src/lib.rs
++++ b/tests/src/lib.rs
+@@ -1,6 +1,7 @@
+ //! Test utilities for the wgpu repository.
+ 
+ #![allow(clippy::arc_with_non_send_sync, reason = "False positive on wasm")]
++extern crate wgpu_c_backend;
+ 
+ mod config;
+ mod expectations;
+diff --git a/tests/tests/wgpu-compile/main.rs b/tests/tests/wgpu-compile/main.rs
+index a5edfa73b..2eed6cbf1 100644
+--- a/tests/tests/wgpu-compile/main.rs
++++ b/tests/tests/wgpu-compile/main.rs
+@@ -7,3 +7,6 @@ fn compile_fail() {
+     let t = trybuild::TestCases::new();
+     t.compile_fail("compile_tests/fail/*.rs");
+ }
++
++// Links the custom backend, that the wgpu crate needs
++extern crate wgpu_c_backend;
+diff --git a/tests/tests/wgpu-validation/main.rs b/tests/tests/wgpu-validation/main.rs
+index 5f2d48bad..b318e36e8 100644
+--- a/tests/tests/wgpu-validation/main.rs
++++ b/tests/tests/wgpu-validation/main.rs
+@@ -4,3 +4,6 @@ mod api;
+ mod limit_buckets;
+ mod noop;
+ mod util;
++
++// Links the custom backend, that the wgpu crate needs
++extern crate wgpu_c_backend;
+diff --git a/tests/tests/wgpu_surface.rs b/tests/tests/wgpu_surface.rs
+index 71ed923c0..7b9072925 100644
+--- a/tests/tests/wgpu_surface.rs
++++ b/tests/tests/wgpu_surface.rs
+@@ -14,6 +14,8 @@
+ //!  - marks itself as "ignored" on Linux if none of `WAYLAND_DISPLAY`, `WAYLAND_SOCKET`, or
+ //!    `DISPLAY` is set.
+ 
++extern crate wgpu_c_backend;
++
+ #[cfg(any(
+     target_arch = "wasm32",
+     all(target_vendor = "apple", not(target_os = "macos")),
+diff --git a/tests/tests/wgpu_trace.rs b/tests/tests/wgpu_trace.rs
+index 57fd1cdef..91e2ac0b4 100644
+--- a/tests/tests/wgpu_trace.rs
++++ b/tests/tests/wgpu_trace.rs
+@@ -237,3 +237,6 @@ fn trace_texture_test() {
+     };
+     assert_eq!(texture_error, texture_error_drop);
+ }
++
++// Links the custom backend, that the wgpu crate needs
++extern crate wgpu_c_backend;
+diff --git a/wgpu-info/Cargo.toml b/wgpu-info/Cargo.toml
+index f24168425..8fd0c3e81 100644
+--- a/wgpu-info/Cargo.toml
++++ b/wgpu-info/Cargo.toml
+@@ -10,6 +10,7 @@ license.workspace = true
+ rust-version.workspace = true
+ 
+ [dependencies]
++wgpu-c-backend = { path = "../wgpu-c-backend" }
+ anyhow.workspace = true
+ bitflags.workspace = true
+ env_logger.workspace = true
+diff --git a/wgpu-info/src/cli.rs b/wgpu-info/src/cli.rs
+index b7fe25a59..ea980870b 100644
+--- a/wgpu-info/src/cli.rs
++++ b/wgpu-info/src/cli.rs
+@@ -84,7 +84,7 @@ pub fn main() -> anyhow::Result<()> {
+             crate::report::GpuReport::from_json(&json).context("Could not parse JSON")?
+         }
+         // Generate the report natively
+-        None => crate::report::GpuReport::generate(),
++        None => crate::report::GpuReport::generate(false),
+     };
+ 
+     // Setup output writer
+diff --git a/wgpu-info/src/main.rs b/wgpu-info/src/main.rs
+index 5d25d755a..5415358e4 100644
+--- a/wgpu-info/src/main.rs
++++ b/wgpu-info/src/main.rs
+@@ -1,5 +1,6 @@
+ #![cfg_attr(target_arch = "wasm32", no_main)]
+ #![cfg(not(target_arch = "wasm32"))]
++extern crate wgpu_c_backend;
+ 
+ mod cli;
+ mod human;
+diff --git a/wgpu-info/src/report.rs b/wgpu-info/src/report.rs
+index d4d9c929b..f1873e4ec 100644
+--- a/wgpu-info/src/report.rs
++++ b/wgpu-info/src/report.rs
+@@ -17,7 +17,17 @@ pub struct GpuReport {
+ }
+ 
+ impl GpuReport {
+-    pub fn generate() -> Self {
++    pub fn generate(skip_custom: bool) -> Self {
++        // The patched `wgpu::Instance::new` (built with `--cfg wgpu_custom_backend`)
++        // routes through wgpu-native's C backend unless `WGPU_NO_CUSTOM_BACKEND=1`.
++        // Toggle it here so a single process can produce both the custom-backend
++        // and wgpu-core reports for `custom_backend_matches_wgpu_core`. No-op on
++        // an unpatched wgpu.
++        if skip_custom {
++            std::env::set_var("WGPU_NO_CUSTOM_BACKEND", "1");
++        } else {
++            std::env::remove_var("WGPU_NO_CUSTOM_BACKEND");
++        }
+         let instance = wgpu::Instance::new({
+             let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
+             desc.backend_options.dx12.shader_compiler = Dx12Compiler::StaticDxc;
+diff --git a/wgpu-info/src/tests.rs b/wgpu-info/src/tests.rs
+index faacd8cfd..a15af4250 100644
+--- a/wgpu-info/src/tests.rs
++++ b/wgpu-info/src/tests.rs
+@@ -1,4 +1,130 @@
+-use std::{fs::File, io::BufWriter};
++use std::{collections::BTreeMap, fs::File, io::BufWriter};
++
++/// Prints a pretty diff of two JSON strings via the system `diff`.
++fn unified_diff(label: &str, a: &str, b: &str) -> String {
++    use std::{fs, process::Command};
++    let dir = std::env::temp_dir();
++    let a_path = dir.join(format!("wgpu-info-{label}-custom.json"));
++    let b_path = dir.join(format!("wgpu-info-{label}-core.json"));
++    fs::write(&a_path, a).unwrap();
++    fs::write(&b_path, b).unwrap();
++    let out = Command::new("diff")
++        .args(["-u", "--label", "with-custom", "--label", "without-custom"])
++        .args([&a_path, &b_path])
++        .output()
++        .unwrap();
++    String::from_utf8(out.stdout).unwrap()
++}
++
++fn adapter_key(info: &wgpu::AdapterInfo) -> String {
++    format!("{:?}/{}", info.backend, info.name)
++}
++
++/// Normalized view of an adapter for comparison. Texture-format features are
++/// sorted by format name for deterministic JSON (HashMap order is random).
++#[derive(serde::Serialize)]
++struct NormalizedAdapter<'a> {
++    info: &'a wgpu::AdapterInfo,
++    features: wgpu::Features,
++    limits: &'a wgpu::Limits,
++    downlevel_caps: &'a wgpu::DownlevelCapabilities,
++    texture_format_features: BTreeMap<String, &'a wgpu::TextureFormatFeatures>,
++}
++
++/// Features of wgpu that have no `WGPUNativeFeature`, or no functions to use them.
++const NOT_IN_C_API: wgpu::Features = wgpu::Features::DEBUG_PRINTF
++    .union(wgpu::Features::COMPUTE_PIPELINE_SUBGROUP_SIZE)
++    .union(wgpu::Features::UNRESTRICTED_BYTES_PER_ROW)
++    .union(wgpu::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES)
++    .union(wgpu::Features::EXPERIMENTAL_RAY_TRACING_PIPELINES_INDIRECT)
++    .union(wgpu::Features::EXPERIMENTAL_RAY_TRACING_INVOCATION_REORDER);
++
++fn normalize(dev: &crate::report::AdapterReport) -> NormalizedAdapter<'_> {
++    let texture_format_features = dev
++        .texture_format_features
++        .iter()
++        .map(|(fmt, feats)| (format!("{fmt:?}"), feats))
++        .collect();
++    NormalizedAdapter {
++        info: &dev.info,
++        features: dev.features - NOT_IN_C_API,
++        limits: &dev.limits,
++        downlevel_caps: &dev.downlevel_caps,
++        texture_format_features,
++    }
++}
++
++fn to_json(value: &impl serde::Serialize) -> String {
++    serde_json::to_string_pretty(value).unwrap()
++}
++
++/// Guards against the wgpu-native C backend silently drifting from wgpu-core:
++/// it must report the exact same adapter info, features, limits, downlevel
++/// capabilities and texture-format features. A mismatch means the C backend
++/// hasn't yet implemented or exposed something (e.g. a new feature or limit).
++///
++/// Only meaningful when this crate is built with `--cfg wgpu_custom_backend`
++/// (and wgpu-native linked): then `generate(false)` runs through the C backend
++/// and `generate(true)` through wgpu-core. On an unpatched wgpu both runs are
++/// identical and the test trivially passes.
++#[test]
++fn custom_backend_matches_wgpu_core() {
++    use std::collections::HashMap;
++
++    let with_custom = crate::report::GpuReport::generate(false);
++    let without_custom = crate::report::GpuReport::generate(true);
++
++    let without_map: HashMap<String, &crate::report::AdapterReport> = without_custom
++        .devices
++        .iter()
++        .map(|d| (adapter_key(&d.info), d))
++        .collect();
++    let custom_map: HashMap<String, &crate::report::AdapterReport> = with_custom
++        .devices
++        .iter()
++        .map(|d| (adapter_key(&d.info), d))
++        .collect();
++
++    let mut failures: Vec<String> = Vec::new();
++
++    // Every custom-backend adapter must exist in wgpu-core and match it.
++    for custom_dev in &with_custom.devices {
++        let key = adapter_key(&custom_dev.info);
++        let Some(core_dev) = without_map.get(&key) else {
++            failures.push(format!(
++                "Adapter '{key}' present in custom-backend run but missing from wgpu-core run"
++            ));
++            continue;
++        };
++        let a = to_json(&normalize(custom_dev));
++        let b = to_json(&normalize(core_dev));
++        if a != b {
++            failures.push(format!(
++                "Adapter '{}' differs:\n{}",
++                key,
++                unified_diff(&key.replace('/', "_"), &a, &b)
++            ));
++        }
++    }
++
++    // Every wgpu-core adapter must also be present in the custom-backend run.
++    for core_dev in &without_custom.devices {
++        let key = adapter_key(&core_dev.info);
++        if !custom_map.contains_key(&key) {
++            failures.push(format!(
++                "Adapter '{key}' present in wgpu-core run but missing from custom-backend run"
++            ));
++        }
++    }
++
++    if !failures.is_empty() {
++        panic!(
++            "GpuReport differs for {} adapter(s):\n{}",
++            failures.len(),
++            failures.join("\n")
++        );
++    }
++}
+ 
+ const ENV_VAR_SAVE: &str = "WGPU_INFO_SAVE_GPUCONFIG_REPORT";
+ 
+@@ -10,7 +136,7 @@ const ENV_VAR_SAVE: &str = "WGPU_INFO_SAVE_GPUCONFIG_REPORT";
+ // Needs to be kept in sync with the test in xtask/src/test.rs
+ #[test]
+ fn generate_gpuconfig_report() {
+-    let report = crate::report::GpuReport::generate();
++    let report = crate::report::GpuReport::generate(false);
+ 
+     // If we don't get the env var, just test that we can generate the report, but don't save it
+     // to avoid a race condition when other tests are reading the file.
+diff --git a/wgpu/Cargo.toml b/wgpu/Cargo.toml
+index 81cf64447..ea05067b7 100644
+--- a/wgpu/Cargo.toml
++++ b/wgpu/Cargo.toml
+@@ -264,6 +264,10 @@ wgpu-hal = { workspace = true, default-features = true, features = ["portable-at
+ smallvec.workspace = true
+ 
+ [dev-dependencies]
++# C-backend integration test rig: links wgpu-native's C backend into wgpu's own
++# test binary so `Instance::new`'s call-out symbol resolves. (Dev-dependency
++# cycle is permitted by Cargo.)
++wgpu-c-backend = { path = "../wgpu-c-backend" }
+ # Used in doc-tests
+ bytemuck.workspace = true
+ 
+diff --git a/wgpu/src/api/instance.rs b/wgpu/src/api/instance.rs
+index 5707ff80e..c5bf4733e 100644
+--- a/wgpu/src/api/instance.rs
++++ b/wgpu/src/api/instance.rs
+@@ -67,6 +67,36 @@ impl Instance {
+     ///   this method will panic; see [`Instance::enabled_backend_features()`].
+     #[allow(clippy::allow_attributes, unreachable_code)]
+     pub fn new(desc: InstanceDescriptor) -> Self {
++        // wgpu-native C-backend integration testing.
++        //
++        // This is a dedicated test-rig branch: `Instance::new` routes through
++        // wgpu-native's C backend, which provides the
++        // `__wgpu_custom_backend_new_instance` symbol (always linked here via the
++        // injected `extern crate wgpu_c_backend`). `WGPU_NO_CUSTOM_BACKEND=1`
++        // selects the normal wgpu path instead, so the two can be compared in one
++        // process (see `wgpu-info`'s `custom_backend_matches_wgpu_core` test).
++        // wgpu-native is unaware of this wiring; wgpu decides here whether to
++        // defer to it. Gated on `std` only, for the env read.
++        #[cfg(std)]
++        let desc = {
++            if std::env::var("WGPU_NO_CUSTOM_BACKEND").as_deref() != Ok("1") {
++                extern "Rust" {
++                    fn __wgpu_custom_backend_new_instance(
++                        desc: InstanceDescriptor,
++                    ) -> Result<Instance, InstanceDescriptor>;
++                }
++                // SAFETY: the symbol is provided by wgpu-native (wgpu-c-backend)
++                // with exactly this Rust-ABI signature, and is only linked in the
++                // integration build.
++                match unsafe { __wgpu_custom_backend_new_instance(desc) } {
++                    Ok(instance) => return instance,
++                    Err(returned) => returned,
++                }
++            } else {
++                desc
++            }
++        };
++
+         if Self::enabled_backend_features().is_empty() {
+             panic!(
+                 "No wgpu backend feature that is implemented for the target platform was enabled. \
+diff --git a/wgpu/src/lib.rs b/wgpu/src/lib.rs
+index 04aab8735..9abd26704 100644
+--- a/wgpu/src/lib.rs
++++ b/wgpu/src/lib.rs
+@@ -70,6 +70,14 @@ pub extern crate wgpu_core as wgc;
+ pub extern crate wgpu_hal as hal;
+ pub extern crate wgpu_types as wgt;
+ 
++// C-backend integration test rig: force wgpu's own test binary to link
++// wgpu-native's C backend, which provides `__wgpu_custom_backend_new_instance`
++// (referenced by `Instance::new`). Without this the wgpu lib-test fails to link
++// (its own tests don't otherwise pull in the C backend).
++#[cfg(test)]
++#[allow(unused_extern_crates)] // linked only to provide the C-backend symbol
++extern crate wgpu_c_backend;
++
+ //
+ //
+ // Modules
+diff --git a/wgpu/tests/send_sync_recursion.rs b/wgpu/tests/send_sync_recursion.rs
+index cc4b44da4..79d504f19 100644
+--- a/wgpu/tests/send_sync_recursion.rs
++++ b/wgpu/tests/send_sync_recursion.rs
+@@ -81,3 +81,6 @@ const _: () = {
+     assert_send_sync_is_cheap::<wgpu::TextureView>();
+     assert_send_sync_is_cheap::<wgpu::Tlas>();
+ };
++
++// Links the custom backend, that the wgpu crate needs
++extern crate wgpu_c_backend;
