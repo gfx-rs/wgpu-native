@@ -26,11 +26,11 @@ By @inner-daemons in [#594](https://github.com/gfx-rs/wgpu-native/pull/594), wit
 - Support OpenHarmonyOS raw-window-handle. By @richerfu in [#626](https://github.com/gfx-rs/wgpu-native/pull/626).
 
 ### Fixed
-- A size of 0 for an index or vertex buffer, buffer clear, or bind group entry no longer aborts: wgpu-core validates it. A null vertex buffer unbinds the slot.
-- Null bind group layouts in `WGPUPipelineLayoutDescriptor` are gaps, instead of aborting.
-- `WGPUCompatibilityModeLimits` is supported for queries and requests, and limits structs are found anywhere in the output chain.
-- `WGPUTextureBindingViewDimension`, `WGPUTextureComponentSwizzleDescriptor`, `wgpuTextureGetTextureBindingViewDimension` and the debug markers of render bundles are implemented.
-- `WGPUFeatureName_CoreFeaturesAndLimits`, `WGPUFeatureName_TextureComponentSwizzle`, `WGPUDownlevelFlags_LinearInterpolation` and `WGPUDownlevelFlags_ArbitraryBindingViewDimensions` are reported.
+- A size of 0 for an index or vertex buffer, buffer clear, or bind group entry no longer aborts: wgpu-core validates it. A null vertex buffer unbinds the slot. By @rcoreilly in [#659](https://github.com/gfx-rs/wgpu-native/pull/659).
+- Null bind group layouts in `WGPUPipelineLayoutDescriptor` are gaps, instead of aborting. By @rcoreilly in [#659](https://github.com/gfx-rs/wgpu-native/pull/659).
+- `WGPUCompatibilityModeLimits` is supported for queries and requests, and limits structs are found anywhere in the output chain. By @rcoreilly in [#659](https://github.com/gfx-rs/wgpu-native/pull/659).
+- `WGPUTextureBindingViewDimension`, `WGPUTextureComponentSwizzleDescriptor`, `wgpuTextureGetTextureBindingViewDimension` and the debug markers of render bundles are implemented. By @rcoreilly in [#659](https://github.com/gfx-rs/wgpu-native/pull/659).
+- `WGPUFeatureName_CoreFeaturesAndLimits`, `WGPUFeatureName_TextureComponentSwizzle`, `WGPUDownlevelFlags_LinearInterpolation` and `WGPUDownlevelFlags_ArbitraryBindingViewDimensions` are reported. By @rcoreilly in [#659](https://github.com/gfx-rs/wgpu-native/pull/659).
 - Track surface acquisitions by texture identity and retain the surface until its textures are released. Dropping an older presented or discarded texture no longer discards a newer frame; unconfiguration releases outstanding acquisitions, and destroyed textures do not trigger duplicate discard failures. By @matthargett.
 - Populate and free adapter-info extras anywhere in the output chain, not only at its head. By @matthargett.
 - Initialize every native limit to its undefined sentinel; accept external-texture binding layouts; expose valid acceleration-structure buffer usages and atomic texture constants; handle unavailable presentation timestamps and surface-discard validation errors without aborting. By @matthargett.
@@ -42,7 +42,7 @@ By @inner-daemons in [#594](https://github.com/gfx-rs/wgpu-native/pull/594), wit
 - `...EncoderSetImmediates` removed from wgpu.h as it's now in webgpu.h, with `size_bytes` renamed to `size` and argument order adjusted. By @Vipitis in [#592](https://github.com/gfx-rs/wgpu-native/pull/592).
 - moved 16bit norm textures into spec and out of wgpu.h `WGPUNativeTextureFormat_Rgba16Unorm` -> `WGPUTextureFormat_RGBA16Unorm`. by @Vipitis in [#tbd](tbd)
 - Immediates no longer uses `WGPUPipelineLayoutExtras` chain, the `WGPUPipelineLayoutDescriptor` takes `uint32_t immediateSize` directily. By @Vipitis in [#583](https://github.com/gfx-rs/wgpu-native/pull/583).
-- Updated all wgpu crates to 31.0.1, and the minimum Rust version to 1.95. The port of wgpu-native to the `Arc` API of wgpu-core 31 is by @matthargett.
+- Updated all wgpu crates to 31.0.1, and the minimum Rust version to 1.95. The port of wgpu-native to the `Arc` API of wgpu-core 31 is by @matthargett. In [#659](https://github.com/gfx-rs/wgpu-native/pull/659).
 - `WGPUNativeLimits` has new fields: callers must set every field they do not use to `WGPU_LIMIT_U32_UNDEFINED`. A zeroed field requests a limit of 0, e.g. no storage buffers for `maxBuffersAndAccelerationStructuresPerShaderStage`.
 - Programs that link the static library on macOS and iOS must now also link the CoreGraphics framework.
 - `wgpuGenerateReport` reports zeros, because wgpu-core no longer has registries.
