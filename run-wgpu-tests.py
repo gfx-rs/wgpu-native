@@ -220,6 +220,7 @@ def main():
             "test(mark_externally_initialized_skips_lazy_clear)",
             "test(wait_on_failed_submission)",
             "test(transient_buffers_release_memory_blocks)",
+            "test(dx12_device_from_raw)",
             "test(shader_compile_error)",
             "test(invalid_instance_flags)",
             "test(intersection_index_no_feature)",
