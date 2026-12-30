@@ -244,6 +244,28 @@ index c819a1dad..153e4e275 100644
  
  mod config;
  mod expectations;
+diff --git a/tests/tests/wgpu-compile/main.rs b/tests/tests/wgpu-compile/main.rs
+index a5edfa73b..2eed6cbf1 100644
+--- a/tests/tests/wgpu-compile/main.rs
++++ b/tests/tests/wgpu-compile/main.rs
+@@ -7,3 +7,6 @@ fn compile_fail() {
+     let t = trybuild::TestCases::new();
+     t.compile_fail("compile_tests/fail/*.rs");
+ }
++
++// Links the custom backend, that the wgpu crate needs
++extern crate wgpu_c_backend;
+diff --git a/tests/tests/wgpu-validation/main.rs b/tests/tests/wgpu-validation/main.rs
+index 5f2d48bad..b318e36e8 100644
+--- a/tests/tests/wgpu-validation/main.rs
++++ b/tests/tests/wgpu-validation/main.rs
+@@ -4,3 +4,6 @@ mod api;
+ mod limit_buckets;
+ mod noop;
+ mod util;
++
++// Links the custom backend, that the wgpu crate needs
++extern crate wgpu_c_backend;
 diff --git a/tests/tests/wgpu_surface.rs b/tests/tests/wgpu_surface.rs
 index 71ed923c0..7b9072925 100644
 --- a/tests/tests/wgpu_surface.rs
@@ -257,6 +279,17 @@ index 71ed923c0..7b9072925 100644
  #[cfg(any(
      target_arch = "wasm32",
      all(target_vendor = "apple", not(target_os = "macos")),
+diff --git a/tests/tests/wgpu_trace.rs b/tests/tests/wgpu_trace.rs
+index 57fd1cdef..91e2ac0b4 100644
+--- a/tests/tests/wgpu_trace.rs
++++ b/tests/tests/wgpu_trace.rs
+@@ -237,3 +237,6 @@ fn trace_texture_test() {
+     };
+     assert_eq!(texture_error, texture_error_drop);
+ }
++
++// Links the custom backend, that the wgpu crate needs
++extern crate wgpu_c_backend;
 diff --git a/wgpu-info/Cargo.toml b/wgpu-info/Cargo.toml
 index f24168425..8fd0c3e81 100644
 --- a/wgpu-info/Cargo.toml
@@ -536,3 +569,14 @@ index 04aab8735..9abd26704 100644
  //
  //
  // Modules
+diff --git a/wgpu/tests/send_sync_recursion.rs b/wgpu/tests/send_sync_recursion.rs
+index cc4b44da4..79d504f19 100644
+--- a/wgpu/tests/send_sync_recursion.rs
++++ b/wgpu/tests/send_sync_recursion.rs
+@@ -81,3 +81,6 @@ const _: () = {
+     assert_send_sync_is_cheap::<wgpu::TextureView>();
+     assert_send_sync_is_cheap::<wgpu::Tlas>();
+ };
++
++// Links the custom backend, that the wgpu crate needs
++extern crate wgpu_c_backend;
