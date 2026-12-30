@@ -24,28 +24,23 @@ resolver = "2"
 
 [workspace.dependencies.wgpu]
 package = "wgpu"
-git = "https://github.com/rebeckerspecialties/wgpu.git"
-rev = "48775081ae9b2ce140315016c477bd5d7adf39a1"
+version = "31.0.1"
 
 [workspace.dependencies.wgc]
 package = "wgpu-core"
-git = "https://github.com/rebeckerspecialties/wgpu.git"
-rev = "48775081ae9b2ce140315016c477bd5d7adf39a1"
+version = "31.0.1"
 
 [workspace.dependencies.wgt]
 package = "wgpu-types"
-git = "https://github.com/rebeckerspecialties/wgpu.git"
-rev = "48775081ae9b2ce140315016c477bd5d7adf39a1"
+version = "31.0.1"
 
 [workspace.dependencies.hal]
 package = "wgpu-hal"
-git = "https://github.com/rebeckerspecialties/wgpu.git"
-rev = "48775081ae9b2ce140315016c477bd5d7adf39a1"
+version = "31.0.1"
 
 [workspace.dependencies.naga]
 package = "naga"
-git = "https://github.com/rebeckerspecialties/wgpu.git"
-rev = "48775081ae9b2ce140315016c477bd5d7adf39a1"
+version = "31.0.1"
 
 [lib]
 crate-type = ["cdylib", "rlib", "staticlib"]
