@@ -187,11 +187,11 @@ impl RenderPassInterface for CRenderPass {
         buffer: &DispatchBuffer,
         index_format: wgpu::IndexFormat,
         offset: wgpu::BufferAddress,
-        size: Option<wgpu::BufferSize>,
+        size: Option<wgpu::BufferAddress>,
     ) {
         let buf_ptr = buffer.as_custom::<CBuffer>().unwrap().ptr;
         let c_format = conv::index_format_to_native(index_format);
-        let c_size = size.map(|s| s.get()).unwrap_or(u64::MAX);
+        let c_size = size.unwrap_or(u64::MAX);
         unsafe { wgpuRenderPassEncoderSetIndexBuffer(self.ptr, buf_ptr, c_format, offset, c_size) };
     }
 
@@ -200,12 +200,12 @@ impl RenderPassInterface for CRenderPass {
         slot: u32,
         buffer: Option<&DispatchBuffer>,
         offset: wgpu::BufferAddress,
-        size: Option<wgpu::BufferSize>,
+        size: Option<wgpu::BufferAddress>,
     ) {
         let buf_ptr = buffer
             .map(|b| b.as_custom::<CBuffer>().unwrap().ptr)
             .unwrap_or(std::ptr::null_mut());
-        let c_size = size.map(|s| s.get()).unwrap_or(u64::MAX);
+        let c_size = size.unwrap_or(u64::MAX);
         unsafe { wgpuRenderPassEncoderSetVertexBuffer(self.ptr, slot, buf_ptr, offset, c_size) };
     }
 

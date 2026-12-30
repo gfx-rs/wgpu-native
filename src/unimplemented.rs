@@ -37,10 +37,3 @@ pub extern "C" fn wgpuInstanceWaitAny(
 ) -> native::WGPUWaitStatus {
     unimplemented!();
 }
-
-#[no_mangle]
-pub extern "C" fn wgpuTextureGetTextureBindingViewDimension(
-    _texture: native::WGPUTexture,
-) -> native::WGPUTextureViewDimension {
-    unimplemented!("Blocked on wgpu-core support: https://github.com/gfx-rs/wgpu/issues/7428");
-}

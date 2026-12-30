@@ -1,6 +1,6 @@
 use std::future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 
 use wgpu::custom::*;
@@ -18,6 +18,8 @@ pub(crate) type DeviceLostHandler = Mutex<Option<BoxDeviceLostCallback>>;
 
 pub struct CDevice {
     pub(crate) ptr: native::WGPUDevice,
+    /// The adapter of the device, for is_surface_supported.
+    pub(crate) adapter_ptr: native::WGPUAdapter,
     pub(crate) info: wgpu::AdapterInfo,
     pub(crate) error_handler: Box<ErrorHandler>,
     pub(crate) device_lost_handler: Box<DeviceLostHandler>,
@@ -25,8 +27,8 @@ pub struct CDevice {
     /// Used to decide whether cross-device submit should panic (no scope) or let
     /// wgpu-native route the error to the active scope instead.
     pub(crate) error_scope_depth: Arc<AtomicU32>,
-    /// Set to true by CQueue::drop. Used to detect use-after-queue-drop.
-    pub(crate) queue_dropped: Arc<AtomicBool>,
+    /// The number of live CQueues of the device. Used to detect use-after-queue-drop.
+    pub(crate) queue_count: Arc<AtomicU32>,
 }
 
 impl std::fmt::Debug for CDevice {
@@ -41,7 +43,10 @@ unsafe impl Sync for CDevice {}
 impl Drop for CDevice {
     fn drop(&mut self) {
         // This export and its generated declaration both permit Rust unwinding.
-        unsafe { wgpuDeviceRelease(self.ptr) };
+        unsafe {
+            wgpuDeviceRelease(self.ptr);
+            wgpuAdapterRelease(self.adapter_ptr);
+        };
     }
 }
 
@@ -69,8 +74,32 @@ impl DeviceInterface for CDevice {
         conv::map_limits(&limits, Some(&native_limits))
     }
 
+    fn is_surface_supported(&self, surface: &DispatchSurface) -> bool {
+        let surface_ptr = surface.as_custom::<crate::surface::CSurface>().unwrap().ptr;
+        unsafe { wgpuAdapterIsSurfaceSupported(self.adapter_ptr, surface_ptr) != 0 }
+    }
+
     fn adapter_info(&self) -> wgpu::AdapterInfo {
         self.info.clone()
+    }
+
+    fn queue(&self) -> DispatchQueue {
+        self.queue_count.fetch_add(1, Ordering::AcqRel);
+        DispatchQueue::custom(CQueue {
+            ptr: unsafe { wgpuDeviceGetQueue(self.ptr) },
+            device_ptr: self.ptr,
+            error_scope_depth: Arc::clone(&self.error_scope_depth),
+            queue_count: Arc::clone(&self.queue_count),
+        })
+    }
+
+    // The C API has no ray tracing pipelines. The device never reports the
+    // feature (see conv::map_feature), so tests that need one are skipped.
+    fn create_ray_tracing_pipeline(
+        &self,
+        _desc: &wgpu::RayTracingPipelineDescriptor<'_>,
+    ) -> DispatchRayTracingPipeline {
+        unimplemented!("ray tracing pipelines are not in the wgpu-native C API")
     }
 
     fn create_shader_module(
@@ -1169,7 +1198,7 @@ impl DeviceInterface for CDevice {
         // Any bits not in KNOWN_BUFFER_USAGE_BITS cannot be represented in the C API.
         // Pass usage=0 so wgpu-native generates a validation error (empty usage is always
         // invalid) captured by any active error scope — matching expected wgpu semantics.
-        let usage = if (desc.usage.bits() & !conv::KNOWN_BUFFER_USAGE_BITS.bits()) == 0 {
+        let usage = if conv::KNOWN_BUFFER_USAGE_BITS.contains(desc.usage) {
             desc.usage
         } else {
             wgpu::BufferUsages::empty()
@@ -1195,9 +1224,9 @@ impl DeviceInterface for CDevice {
         let ptr = unsafe { wgpuDeviceCreateBuffer(self.ptr, std::ptr::from_ref(&c_desc)) };
         crate::resume_callback_panic();
         let buf = if desc.mapped_at_creation {
-            CBuffer::new_mapped_at_creation(ptr, self.ptr)
+            CBuffer::new_mapped_at_creation(ptr, self.ptr, desc.usage)
         } else {
-            CBuffer::new(ptr, self.ptr)
+            CBuffer::new(ptr, self.ptr, desc.usage)
         };
         DispatchBuffer::custom(buf)
     }
@@ -1239,7 +1268,10 @@ impl DeviceInterface for CDevice {
         };
         let ptr = unsafe { wgpuDeviceCreateTexture(self.ptr, std::ptr::from_ref(&c_desc)) };
         crate::resume_callback_panic();
-        DispatchTexture::custom(CTexture { ptr })
+        DispatchTexture::custom(CTexture {
+            ptr,
+            usage: desc.usage,
+        })
     }
 
     fn create_external_texture(
@@ -1443,14 +1475,14 @@ impl DeviceInterface for CDevice {
         let ptr = unsafe { wgpuDeviceCreateQuerySet(self.ptr, std::ptr::from_ref(&c_desc)) };
         crate::resume_callback_panic();
         let _ = ps_names; // ensure Vec stays alive until after the call
-        DispatchQuerySet::custom(CQuerySet { ptr })
+        DispatchQuerySet::custom(CQuerySet { ptr, ty: desc.ty })
     }
 
     fn create_command_encoder(
         &self,
         desc: &wgpu::CommandEncoderDescriptor<'_>,
     ) -> DispatchCommandEncoder {
-        if self.queue_dropped.load(Ordering::Acquire) {
+        if self.queue_count.load(Ordering::Acquire) == 0 {
             panic!("device's queue has been dropped");
         }
         let label_sv = conv::opt_str_to_string_view(desc.label);
@@ -1674,6 +1706,8 @@ impl DeviceInterface for CDevice {
                 buffer_memory: make(hal.bufferMemory),
                 texture_memory: make(hal.textureMemory),
                 acceleration_structure_memory: make(hal.accelerationStructureMemory),
+                // Not in WGPUHalCounters.
+                indirect_command_buffer_memory: make(0),
                 memory_allocations: make(hal.memoryAllocations),
             },
         }
@@ -1853,8 +1887,8 @@ pub struct CQueue {
     pub(crate) device_ptr: native::WGPUDevice,
     /// Shared with CDevice; see CDevice::error_scope_depth for semantics.
     pub(crate) error_scope_depth: Arc<AtomicU32>,
-    /// Shared with CDevice; see CDevice::queue_dropped for semantics.
-    pub(crate) queue_dropped: Arc<AtomicBool>,
+    /// Shared with CDevice; see CDevice::queue_count for semantics.
+    pub(crate) queue_count: Arc<AtomicU32>,
 }
 
 impl std::fmt::Debug for CQueue {
@@ -1868,7 +1902,7 @@ unsafe impl Sync for CQueue {}
 
 impl Drop for CQueue {
     fn drop(&mut self) {
-        self.queue_dropped.store(true, Ordering::Release);
+        self.queue_count.fetch_sub(1, Ordering::AcqRel);
         unsafe { wgpuQueueRelease(self.ptr) };
     }
 }
@@ -1917,7 +1951,7 @@ impl QueueInterface for CQueue {
         &self,
         buffer: &DispatchBuffer,
         offset: wgpu::BufferAddress,
-        staging_buffer: &DispatchQueueWriteBuffer,
+        staging_buffer: DispatchQueueWriteBuffer,
     ) {
         let buf_ptr = buffer.as_custom::<CBuffer>().unwrap().ptr;
         let wb = staging_buffer.as_custom::<CQueueWriteBuffer>().unwrap();
@@ -1965,7 +1999,10 @@ impl QueueInterface for CQueue {
         crate::resume_callback_panic();
     }
 
-    fn submit(&self, command_buffers: &mut dyn Iterator<Item = DispatchCommandBuffer>) -> u64 {
+    fn submit(
+        &self,
+        command_buffers: &mut dyn Iterator<Item = DispatchCommandBuffer>,
+    ) -> Option<u64> {
         // Collect first so DispatchCommandBuffers stay alive across wgpuQueueSubmitForIndex.
         // Consuming them inside map() would call wgpuCommandBufferRelease before submit,
         // leaving dangling raw pointers.
@@ -1987,7 +2024,9 @@ impl QueueInterface for CQueue {
             .collect();
         // Fatal errors may unwind through this C-unwind export. Callback panics
         // are caught at the C callback boundary and resumed by device operations.
-        unsafe { wgpuQueueSubmitForIndex(self.ptr, ptrs.len(), ptrs.as_ptr()) }
+        // Index 0 is a failed submission: the index of the first one is 1.
+        let index = unsafe { wgpuQueueSubmitForIndex(self.ptr, ptrs.len(), ptrs.as_ptr()) };
+        (index != 0).then_some(index)
     }
 
     fn get_timestamp_period(&self) -> f32 {

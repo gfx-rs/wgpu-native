@@ -29,6 +29,15 @@ impl Drop for CCommandEncoder {
 }
 
 impl CommandEncoderInterface for CCommandEncoder {
+    // The C API has no ray tracing passes. The device never reports the
+    // feature (see conv::map_feature), so tests that need one are skipped.
+    fn begin_ray_tracing_pass(
+        &self,
+        _desc: &wgpu::RayTracingPassDescriptor<'_>,
+    ) -> DispatchRayTracingPass {
+        unimplemented!("ray tracing passes are not in the wgpu-native C API")
+    }
+
     fn copy_buffer_to_buffer(
         &self,
         source: &DispatchBuffer,
@@ -578,6 +587,20 @@ impl Drop for CRenderBundleEncoder {
 }
 
 impl RenderBundleEncoderInterface for CRenderBundleEncoder {
+    fn insert_debug_marker(&mut self, label: &str) {
+        let sv = conv::str_to_string_view(label);
+        unsafe { wgpuRenderBundleEncoderInsertDebugMarker(self.ptr, sv) };
+    }
+
+    fn push_debug_group(&mut self, group_label: &str) {
+        let sv = conv::str_to_string_view(group_label);
+        unsafe { wgpuRenderBundleEncoderPushDebugGroup(self.ptr, sv) };
+    }
+
+    fn pop_debug_group(&mut self) {
+        unsafe { wgpuRenderBundleEncoderPopDebugGroup(self.ptr) };
+    }
+
     fn set_pipeline(&mut self, pipeline: &DispatchRenderPipeline) {
         let pp_ptr = pipeline.as_custom::<CRenderPipeline>().unwrap().ptr;
         unsafe { wgpuRenderBundleEncoderSetPipeline(self.ptr, pp_ptr) };
@@ -609,10 +632,10 @@ impl RenderBundleEncoderInterface for CRenderBundleEncoder {
         buffer: &DispatchBuffer,
         index_format: wgpu::IndexFormat,
         offset: wgpu::BufferAddress,
-        size: Option<wgpu::BufferSize>,
+        size: Option<wgpu::BufferAddress>,
     ) {
         let buf_ptr = buffer.as_custom::<CBuffer>().unwrap().ptr;
-        let c_size = size.map(|s| s.get()).unwrap_or(u64::MAX);
+        let c_size = size.unwrap_or(u64::MAX);
         unsafe {
             wgpuRenderBundleEncoderSetIndexBuffer(
                 self.ptr,
@@ -629,13 +652,13 @@ impl RenderBundleEncoderInterface for CRenderBundleEncoder {
         slot: u32,
         buffer: Option<&DispatchBuffer>,
         offset: wgpu::BufferAddress,
-        size: Option<wgpu::BufferSize>,
+        size: Option<wgpu::BufferAddress>,
     ) {
         let buf_ptr = buffer
             .and_then(|b| b.as_custom::<CBuffer>())
             .map(|b| b.ptr)
             .unwrap_or(std::ptr::null_mut());
-        let c_size = size.map(|s| s.get()).unwrap_or(u64::MAX);
+        let c_size = size.unwrap_or(u64::MAX);
         unsafe { wgpuRenderBundleEncoderSetVertexBuffer(self.ptr, slot, buf_ptr, offset, c_size) };
     }
 

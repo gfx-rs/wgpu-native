@@ -24,8 +24,16 @@ python run-wgpu-tests.py --native-source /absolute/path/to/feature-checkout
 The runner verifies the prepared bindings resolve to that runtime. Use
 `--no-setup` to reuse a prepared harness, `--no-run` to prepare only, or
 `--work-dir` for an independent wgpu checkout. Setup refuses to overwrite a
-modified checkout. `--offline` requires the pinned wgpu and integration-glue
-commits to already exist locally, plus cached Cargo dependencies.
+modified checkout. `--offline` requires the pinned wgpu commit or release tag
+to already exist locally, plus cached Cargo dependencies. The integration glue
+is `wgpu-glue.patch`. The suite needs `cargo-nextest`.
+
+On macOS, a Vulkan SDK in `/usr/local/lib` is found under `cargo run`, and the
+validation layer of an old one (1.3.283) crashes in the preflight, also with
+direct Rust wgpu. Set `VK_LOADER_DRIVERS_DISABLE='*'` to test only Metal.
+
+Ray tracing pipelines and passes are not in the C API: the backend does not
+report `EXPERIMENTAL_RAY_TRACING_PIPELINES`, so their tests are skipped.
 
 The `hello_workgroups` preflight must succeed and log that it is using the
 C backend before the suite runs. A missing GPU adapter is a blocked run, not
@@ -106,7 +114,9 @@ Objective-C++ consumer of the public C API. Twelve isolated cases cover old
 frame handles across present/discard/reconfigure, concurrent old-frame release,
 surface-before-texture release, unconfiguration with retained/acquired frames,
 destroyed textures, automatic discard, and explicit discard status. Every case
-checks that surface/texture/view registry entries are released. A missing Metal
+checks that surface/texture/view registry entries are released, but wgpu-core 31
+has no registries, so `wgpuGenerateReport` is always zero and these last checks
+can not fail: only the behavior before them is tested. A missing Metal
 adapter fails; it is not counted as passing coverage. The JSON ledger records
 source revision/diff and library hash. `--library` is for explicitly prebuilt
 diagnostic inputs and is marked as such in the ledger.

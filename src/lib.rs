@@ -3111,49 +3111,40 @@ pub unsafe extern "C-unwind" fn wgpuRenderBundleEncoderFinish(
 
 #[no_mangle]
 pub unsafe extern "C" fn wgpuRenderBundleEncoderInsertDebugMarker(
-    _bundle: native::WGPURenderBundleEncoder,
-    _marker_label: native::WGPUStringView,
+    bundle: native::WGPURenderBundleEncoder,
+    marker_label: native::WGPUStringView,
 ) {
-    // These functions are not implemented in wgpu-core, and the API is incompatible with the new WGPUStringView.
-    // Commenting out until it's actually implemented.
+    let bundle = bundle.as_ref().expect("invalid render bundle");
+    let encoder = bundle.encoder.as_mut().expect("invalid render bundle");
+    let encoder = encoder.expect("invalid render bundle");
+    let encoder = encoder.as_mut().unwrap();
 
-    // let bundle = bundle.as_ref().expect("invalid render bundle");
-    // let encoder = bundle.encoder.as_mut().expect("invalid render bundle");
-    // let encoder = encoder.expect("invalid render bundle");
-    // let encoder = encoder.as_mut().unwrap();
-
-    // bundle_ffi::wgpu_render_bundle_insert_debug_marker(encoder, marker_label);
+    encoder.insert_debug_marker(string_view_into_str(marker_label).unwrap_or(""));
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn wgpuRenderBundleEncoderPopDebugGroup(
-    _bundle: native::WGPURenderBundleEncoder,
+    bundle: native::WGPURenderBundleEncoder,
 ) {
-    // These functions are not implemented in wgpu-core, and the API is incompatible with the new WGPUStringView.
-    // Commenting out until it's actually implemented.
+    let bundle = bundle.as_ref().expect("invalid render bundle");
+    let encoder = bundle.encoder.as_mut().expect("invalid render bundle");
+    let encoder = encoder.expect("invalid render bundle");
+    let encoder = encoder.as_mut().unwrap();
 
-    // let bundle = bundle.as_ref().expect("invalid render bundle");
-    // let encoder = bundle.encoder.as_mut().expect("invalid render bundle");
-    // let encoder = encoder.expect("invalid render bundle");
-    // let encoder = encoder.as_mut().unwrap();
-
-    // bundle_ffi::wgpu_render_bundle_pop_debug_group(encoder);
+    encoder.pop_debug_group();
 }
 
 #[no_mangle]
 pub unsafe extern "C" fn wgpuRenderBundleEncoderPushDebugGroup(
-    _bundle: native::WGPURenderBundleEncoder,
-    _group_label: native::WGPUStringView,
+    bundle: native::WGPURenderBundleEncoder,
+    group_label: native::WGPUStringView,
 ) {
-    // These functions are not implemented in wgpu-core, and the API is incompatible with the new WGPUStringView.
-    // Commenting out until it's actually implemented.
+    let bundle = bundle.as_ref().expect("invalid render bundle");
+    let encoder = bundle.encoder.as_mut().expect("invalid render bundle");
+    let encoder = encoder.expect("invalid render bundle");
+    let encoder = encoder.as_mut().unwrap();
 
-    // let bundle = bundle.as_ref().expect("invalid render bundle");
-    // let encoder = bundle.encoder.as_mut().expect("invalid render bundle");
-    // let encoder = encoder.expect("invalid render bundle");
-    // let encoder = encoder.as_mut().unwrap();
-
-    // bundle_ffi::wgpu_render_bundle_push_debug_group(encoder, group_label);
+    encoder.push_debug_group(string_view_into_str(group_label).unwrap_or(""));
 }
 
 #[no_mangle]
@@ -4093,6 +4084,22 @@ pub unsafe extern "C" fn wgpuTextureGetMipLevelCount(texture: native::WGPUTextur
 pub unsafe extern "C" fn wgpuTextureGetSampleCount(texture: native::WGPUTexture) -> u32 {
     let texture = texture.as_ref().expect("invalid texture");
     texture.data.sample_count
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn wgpuTextureGetTextureBindingViewDimension(
+    texture: native::WGPUTexture,
+) -> native::WGPUTextureViewDimension {
+    let texture = texture.as_ref().expect("invalid texture");
+    match texture.raw.texture_binding_view_dimension() {
+        None => native::WGPUTextureViewDimension_Undefined,
+        Some(wgt::TextureViewDimension::D1) => native::WGPUTextureViewDimension_1D,
+        Some(wgt::TextureViewDimension::D2) => native::WGPUTextureViewDimension_2D,
+        Some(wgt::TextureViewDimension::D2Array) => native::WGPUTextureViewDimension_2DArray,
+        Some(wgt::TextureViewDimension::Cube) => native::WGPUTextureViewDimension_Cube,
+        Some(wgt::TextureViewDimension::CubeArray) => native::WGPUTextureViewDimension_CubeArray,
+        Some(wgt::TextureViewDimension::D3) => native::WGPUTextureViewDimension_3D,
+    }
 }
 
 #[no_mangle]

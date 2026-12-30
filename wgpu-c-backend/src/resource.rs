@@ -37,6 +37,8 @@ macro_rules! c_resource {
 pub struct CBuffer {
     pub(crate) ptr: native::WGPUBuffer,
     pub(crate) device_ptr: native::WGPUDevice,
+    // As requested in the descriptor: the C getter only has the standard usages.
+    usage: wgpu::BufferUsages,
     // Set true on successful map_async; false on unmap. Guards get_mapped_range.
     is_mapped: Arc<AtomicBool>,
 }
@@ -57,10 +59,15 @@ impl Drop for CBuffer {
 }
 
 impl CBuffer {
-    pub(crate) fn new(ptr: native::WGPUBuffer, device_ptr: native::WGPUDevice) -> Self {
+    pub(crate) fn new(
+        ptr: native::WGPUBuffer,
+        device_ptr: native::WGPUDevice,
+        usage: wgpu::BufferUsages,
+    ) -> Self {
         CBuffer {
             ptr,
             device_ptr,
+            usage,
             is_mapped: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -68,10 +75,12 @@ impl CBuffer {
     pub(crate) fn new_mapped_at_creation(
         ptr: native::WGPUBuffer,
         device_ptr: native::WGPUDevice,
+        usage: wgpu::BufferUsages,
     ) -> Self {
         CBuffer {
             ptr,
             device_ptr,
+            usage,
             is_mapped: Arc::new(AtomicBool::new(true)),
         }
     }
@@ -195,6 +204,14 @@ impl BufferInterface for CBuffer {
     fn destroy(&self) {
         unsafe { wgpuBufferDestroy(self.ptr) };
     }
+
+    fn size(&self) -> wgpu::BufferAddress {
+        unsafe { wgpuBufferGetSize(self.ptr) }
+    }
+
+    fn usage(&self) -> wgpu::BufferUsages {
+        self.usage
+    }
 }
 
 // ── CBufferMappedRange ────────────────────────────────────────────────────────
@@ -216,10 +233,6 @@ unsafe impl Send for CBufferMappedRange {}
 unsafe impl Sync for CBufferMappedRange {}
 
 impl BufferMappedRangeInterface for CBufferMappedRange {
-    fn len(&self) -> usize {
-        self.len
-    }
-
     unsafe fn read_slice(&self) -> &[u8] {
         unsafe { std::slice::from_raw_parts(self.ptr, self.len) }
     }
@@ -236,7 +249,23 @@ impl BufferMappedRangeInterface for CBufferMappedRange {
 
 // ── CTexture ──────────────────────────────────────────────────────────────────
 
-c_resource!(CTexture, native::WGPUTexture, wgpuTextureRelease);
+pub struct CTexture {
+    pub(crate) ptr: native::WGPUTexture,
+    // As requested in the descriptor: the C getter only has the standard usages.
+    pub(crate) usage: wgpu::TextureUsages,
+}
+impl std::fmt::Debug for CTexture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CTexture").field("ptr", &self.ptr).finish()
+    }
+}
+unsafe impl Send for CTexture {}
+unsafe impl Sync for CTexture {}
+impl Drop for CTexture {
+    fn drop(&mut self) {
+        unsafe { wgpuTextureRelease(self.ptr) };
+    }
+}
 
 impl TextureInterface for CTexture {
     fn create_view(&self, desc: &wgpu::TextureViewDescriptor<'_>) -> DispatchTextureView {
@@ -286,6 +315,56 @@ impl TextureInterface for CTexture {
 
     fn destroy(&self) {
         unsafe { wgpuTextureDestroy(self.ptr) };
+    }
+
+    fn size(&self) -> wgpu::Extent3d {
+        unsafe {
+            wgpu::Extent3d {
+                width: wgpuTextureGetWidth(self.ptr),
+                height: wgpuTextureGetHeight(self.ptr),
+                depth_or_array_layers: wgpuTextureGetDepthOrArrayLayers(self.ptr),
+            }
+        }
+    }
+
+    fn mip_level_count(&self) -> u32 {
+        unsafe { wgpuTextureGetMipLevelCount(self.ptr) }
+    }
+
+    fn sample_count(&self) -> u32 {
+        unsafe { wgpuTextureGetSampleCount(self.ptr) }
+    }
+
+    fn dimension(&self) -> wgpu::TextureDimension {
+        match unsafe { wgpuTextureGetDimension(self.ptr) } {
+            native::WGPUTextureDimension_1D => wgpu::TextureDimension::D1,
+            native::WGPUTextureDimension_2D => wgpu::TextureDimension::D2,
+            native::WGPUTextureDimension_3D => wgpu::TextureDimension::D3,
+            other => panic!("wgpu-native: invalid texture dimension {other}"),
+        }
+    }
+
+    fn format(&self) -> wgpu::TextureFormat {
+        conv::map_texture_format(unsafe { wgpuTextureGetFormat(self.ptr) })
+            .expect("wgpu-native: invalid texture format")
+    }
+
+    fn usage(&self) -> wgpu::TextureUsages {
+        self.usage
+    }
+
+    fn texture_binding_view_dimension(&self) -> Option<wgpu::TextureViewDimension> {
+        use wgpu::TextureViewDimension as Tvd;
+        match unsafe { wgpuTextureGetTextureBindingViewDimension(self.ptr) } {
+            native::WGPUTextureViewDimension_Undefined => None,
+            native::WGPUTextureViewDimension_1D => Some(Tvd::D1),
+            native::WGPUTextureViewDimension_2D => Some(Tvd::D2),
+            native::WGPUTextureViewDimension_2DArray => Some(Tvd::D2Array),
+            native::WGPUTextureViewDimension_Cube => Some(Tvd::Cube),
+            native::WGPUTextureViewDimension_CubeArray => Some(Tvd::CubeArray),
+            native::WGPUTextureViewDimension_3D => Some(Tvd::D3),
+            other => panic!("wgpu-native: invalid texture view dimension {other}"),
+        }
     }
 }
 
@@ -473,6 +552,11 @@ impl ComputePipelineInterface for CComputePipeline {
             device_ptr: std::ptr::null_mut(),
         })
     }
+
+    // Not in the C API.
+    fn get_subgroup_size(&self) -> Option<u32> {
+        None
+    }
 }
 
 // ── CPipelineCache ────────────────────────────────────────────────────────────
@@ -497,11 +581,35 @@ impl PipelineCacheInterface for CPipelineCache {
 
 // ── CQuerySet ─────────────────────────────────────────────────────────────────
 
-c_resource!(CQuerySet, native::WGPUQuerySet, wgpuQuerySetRelease);
+pub struct CQuerySet {
+    pub(crate) ptr: native::WGPUQuerySet,
+    // The C getter does not have the statistics of a pipeline statistics query.
+    pub(crate) ty: wgpu::QueryType,
+}
+impl std::fmt::Debug for CQuerySet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CQuerySet").field("ptr", &self.ptr).finish()
+    }
+}
+unsafe impl Send for CQuerySet {}
+unsafe impl Sync for CQuerySet {}
+impl Drop for CQuerySet {
+    fn drop(&mut self) {
+        unsafe { wgpuQuerySetRelease(self.ptr) };
+    }
+}
 
 impl QuerySetInterface for CQuerySet {
     fn destroy(&self) {
         unsafe { wgpuQuerySetDestroy(self.ptr) };
+    }
+
+    fn ty(&self) -> wgpu::QueryType {
+        self.ty
+    }
+
+    fn count(&self) -> u32 {
+        unsafe { wgpuQuerySetGetCount(self.ptr) }
     }
 }
 

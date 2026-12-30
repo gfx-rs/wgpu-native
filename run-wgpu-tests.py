@@ -9,26 +9,22 @@ import tomllib
 from pathlib import Path
 
 UPSTREAM_URL = "https://github.com/gfx-rs/wgpu.git"
-FORK_URL = "https://github.com/inner-daemons/wgpu.git"
-# Branch on the fork that carries the wgpu-side integration glue as a single
-# commit (see apply_glue). Replaces the string-patching this script used to do.
-GLUE_BRANCH = "c-backend-testrig-v31"
-# Exact commit of GLUE_BRANCH to apply. Pinned (rather than tracking the branch
-# tip) so a later force-push to the branch can't silently change the glue.
-# Update this when intentionally moving to a new glue commit; the pinned commit
-# must be authored on top of the wgpu revision pinned in Cargo.lock.
-GLUE_COMMIT = "30fdffc30f2b87633d74b21ff9df641d54801204"
 LOCAL_WGPU = Path(".local-wgpu")
 CARGO_LOCK = Path("Cargo.lock")
 
 
 def get_wgpu_commit() -> str:
+    """The git revision of wgpu in Cargo.lock: the pinned commit of a git
+    dependency, or the release tag of a crates.io one."""
     packages = tomllib.loads(CARGO_LOCK.read_text())["package"]
-    matches = [p for p in packages if p["name"] == "wgpu" and p.get("source", "").startswith("git+")]
+    matches = [p for p in packages if p["name"] == "wgpu"]
     if len(matches) != 1:
-        sys.exit("Could not find wgpu git commit in Cargo.lock")
-    commit = matches[0]["source"].rsplit("#", 1)[-1]
-    if len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
+        sys.exit("Could not find exactly one wgpu in Cargo.lock")
+    source = matches[0].get("source", "")
+    if source.startswith("registry+"):
+        return "v" + matches[0]["version"]
+    commit = source.rsplit("#", 1)[-1]
+    if not source.startswith("git+") or len(commit) != 40 or any(c not in "0123456789abcdef" for c in commit):
         sys.exit("Expected a full wgpu commit hash in Cargo.lock")
     return commit
 
@@ -46,7 +42,9 @@ def clone_at_commit(commit: str, offline: bool):
     elif subprocess.check_output(["git", "-C", str(LOCAL_WGPU), "status", "--porcelain"]).strip():
         sys.exit("Refusing to overwrite a modified wgpu checkout; use --no-setup or a fresh --work-dir")
     if not offline:
-        run("git", "-C", str(LOCAL_WGPU), "fetch", "origin", commit)
+        # a tag must be fetched as a tag, for checkout to find it by name
+        ref = f"refs/tags/{commit}:refs/tags/{commit}" if commit.startswith("v") else commit
+        run("git", "-C", str(LOCAL_WGPU), "fetch", "origin", ref)
     run("git", "-C", str(LOCAL_WGPU), "checkout", "--detach", commit)
 
 
@@ -58,35 +56,22 @@ def copy_folder_into(name):
     shutil.copytree(str(name), str(dest))
 
 
-def apply_glue(offline: bool):
-    """Apply the wgpu-side integration glue on top of whatever commit is
-    currently checked out.
+def apply_glue():
+    """Apply the wgpu-side integration glue on top of the checked out version.
 
-    The glue — adding wgpu-c-backend to the workspace, redirecting the
-    inner-daemons/wgpu.git git dep to local paths, and injecting a
+    The glue adds wgpu-c-backend to the workspace, redirects the wgpu crates
+    that wgpu-native depends on to the local paths, and injects a
     wgpu-c-backend dep + `extern crate wgpu_c_backend;` into every crate that
-    depends on wgpu — lives as a single commit (GLUE_COMMIT on GLUE_BRANCH) in
-    the fork. We fetch that exact commit and apply just its diff, so the glue
-    tracks whatever wgpu commit Cargo.lock pins without being reproduced here.
+    depends on wgpu. It is based on the commit c-backend-testrig-v31 of
+    https://github.com/inner-daemons/wgpu. Regenerate it with `git diff` in a
+    prepared checkout if it does not apply to a new version of wgpu.
 
-    wgpu-c-backend source itself is NOT in that commit; it stays
-    source-of-truth in this repo and is copied in by copy_c_backend().
+    wgpu-c-backend source itself is NOT in the patch; it is copied in.
     """
-    print(f"Applying glue {GLUE_COMMIT[:12]} ({GLUE_BRANCH})")
-    if not offline:
-        run("git", "-C", str(LOCAL_WGPU), "fetch", "--quiet", FORK_URL, GLUE_COMMIT)
-    diff = subprocess.run(
-        ["git", "-C", str(LOCAL_WGPU), "diff", f"{GLUE_COMMIT}^", GLUE_COMMIT],
-        check=True,
-        stdout=subprocess.PIPE,
-    ).stdout
-    # --3way falls back to a real merge if context has drifted from the glue's
-    # base commit, and fails loudly on a true conflict (regenerate the branch).
-    subprocess.run(
-        ["git", "-C", str(LOCAL_WGPU), "apply", "--3way"],
-        check=True,
-        input=diff,
-    )
+    patch = Path(__file__).resolve().parent / "tests/wgpu-glue.patch"
+    # --3way falls back to a real merge if the context has drifted, and fails
+    # loudly on a true conflict.
+    run("git", "-C", str(LOCAL_WGPU), "apply", "--3way", str(patch))
 
 
 def patch_file(file, search_for, replace):
@@ -128,7 +113,7 @@ def main():
         copy_folder_into("wgpu-c-backend")
         copy_folder_into("wgpu-c-bindings")
         copy_folder_into("ffi")
-        apply_glue(args.offline)
+        apply_glue()
         apply_test_patches()
         # wgpu-c-backend sits one directory deeper under .local-wgpu than it
         # does in the wgpu-native workspace, so fix its path to wgpu-native.

@@ -29,6 +29,14 @@ class RunnerTests(unittest.TestCase):
             with patch.object(RUNNER, "CARGO_LOCK", lock), self.assertRaises(SystemExit):
                 RUNNER.get_wgpu_commit()
 
+    def test_lockfile_release_uses_the_tag(self):
+        with tempfile.TemporaryDirectory() as directory:
+            lock = Path(directory) / "Cargo.lock"
+            lock.write_text('[[package]]\nname = "wgpu"\nversion = "31.0.1"\n'
+                            'source = "registry+https://github.com/rust-lang/crates.io-index"\n')
+            with patch.object(RUNNER, "CARGO_LOCK", lock):
+                self.assertEqual(RUNNER.get_wgpu_commit(), "v31.0.1")
+
     def test_dirty_checkout_is_not_reset(self):
         with tempfile.TemporaryDirectory() as directory:
             with patch.object(RUNNER, "LOCAL_WGPU", Path(directory)), \

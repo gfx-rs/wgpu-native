@@ -124,6 +124,7 @@ impl SurfaceInterface for CSurface {
 
     fn get_current_texture(
         &self,
+        _desc: Option<wgpu::TextureDescriptor<'static>>,
     ) -> (
         Option<DispatchTexture>,
         wgpu::SurfaceStatus,
@@ -136,6 +137,9 @@ impl SurfaceInterface for CSurface {
         let texture = if !surface_texture.texture.is_null() {
             Some(DispatchTexture::custom(CTexture {
                 ptr: surface_texture.texture,
+                usage: conv::map_texture_usage(unsafe {
+                    wgpuTextureGetUsage(surface_texture.texture)
+                }),
             }))
         } else {
             None

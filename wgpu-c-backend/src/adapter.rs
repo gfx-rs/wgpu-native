@@ -1,6 +1,6 @@
 use std::future;
 use std::pin::Pin;
-use std::sync::atomic::{AtomicBool, AtomicU32};
+use std::sync::atomic::AtomicU32;
 use std::sync::{Arc, Mutex};
 
 use wgpu::custom::*;
@@ -260,21 +260,25 @@ impl AdapterInterface for CAdapter {
             if out.status == native::WGPURequestDeviceStatus_Success && !out.device.is_null() {
                 let queue_ptr = unsafe { wgpuDeviceGetQueue(out.device) };
                 let error_scope_depth = Arc::new(AtomicU32::new(0));
-                let queue_dropped = Arc::new(AtomicBool::new(false));
+                let queue_count = Arc::new(AtomicU32::new(1));
                 Ok((
                     DispatchDevice::custom(CDevice {
                         ptr: out.device,
+                        adapter_ptr: {
+                            unsafe { wgpuAdapterAddRef(self.ptr) };
+                            self.ptr
+                        },
                         info,
                         error_handler,
                         device_lost_handler,
                         error_scope_depth: Arc::clone(&error_scope_depth),
-                        queue_dropped: Arc::clone(&queue_dropped),
+                        queue_count: Arc::clone(&queue_count),
                     }),
                     DispatchQueue::custom(CQueue {
                         ptr: queue_ptr,
                         device_ptr: out.device,
                         error_scope_depth,
-                        queue_dropped,
+                        queue_count,
                     }),
                 ))
             } else {
@@ -346,7 +350,6 @@ impl AdapterInterface for CAdapter {
         flag!(WGPUDownlevelFlags_UnrestrictedExternalTextureCopies => UNRESTRICTED_EXTERNAL_TEXTURE_COPIES);
         flag!(WGPUDownlevelFlags_SurfaceViewFormats => SURFACE_VIEW_FORMATS);
         flag!(WGPUDownlevelFlags_NonblockingQueryResolve => NONBLOCKING_QUERY_RESOLVE);
-        flag!(WGPUDownlevelFlags_ShaderF16InF32 => SHADER_F16_IN_F32);
         flag!(WGPUDownlevelFlags_Msl21 => MSL2_1);
         flag!(WGPUDownlevelFlags_TextureCompression => TEXTURE_COMPRESSION);
         let shader_model = match c.shaderModel {
@@ -427,5 +430,10 @@ impl AdapterInterface for CAdapter {
                 saturating_accumulation: p.saturatingAccumulation != 0,
             })
             .collect()
+    }
+
+    // Not in the C API.
+    fn ray_tracing_invocation_reorder_mode(&self) -> wgpu::wgt::RayTracingInvocationReorderMode {
+        wgpu::wgt::RayTracingInvocationReorderMode::None
     }
 }
